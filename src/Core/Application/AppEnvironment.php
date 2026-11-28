@@ -22,7 +22,7 @@ class AppEnvironment implements AppEnvironmentInterface
 
     public function getMode(): string
     {
-        return (string) $this->config->getDeep('app.mode');
+        return (string) ($this->config->getDeep('app.mode') ?: 'prod');
     }
 
     public function getName(): string

@@ -192,7 +192,7 @@ class CliServerRuntime
 
     public static function getAppEnv(): string
     {
-        return env('APP_ENV') ?: 'dev';
+        return env('APP_ENV') ?: 'prod';
     }
 
     public static function renderThrowable(\Throwable $e, OutputInterface $output): void
