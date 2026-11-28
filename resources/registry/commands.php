@@ -11,8 +11,8 @@ return [
     'site:down' => \Windwalker\Core\Command\SiteDownCommand::class,
     'site:up' => \Windwalker\Core\Command\SiteUpCommand::class,
 
-    'debug:config' => \Windwalker\Core\Command\DebugConfigCommand::class,
-    'debug:routes' => \Windwalker\Core\Command\DebugRoutesCommand::class,
+    'dump:config' => \Windwalker\Core\Command\DumpConfigCommand::class,
+    'dump:routes' => \Windwalker\Core\Command\DumpRoutesCommand::class,
 
     'cache:clear' => \Windwalker\Core\Command\CacheClearCommand::class,
     'cache:purge' => \Windwalker\Core\Command\CachePurgeCommand::class,

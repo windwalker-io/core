@@ -1,13 +1,13 @@
 > Draft: to be merged into the official docs.
 
-## Debugging Routes with `debug:routes`
+## Debugging Routes with `dump:routes`
 
-`debug:routes` prints the compiled result of the Router: every route name, methods, pattern, handlers, the
+`dump:routes` prints the compiled result of the Router: every route name, methods, pattern, handlers, the
 middlewares it ends up with, and the groups it belongs to. Use it to check what a group prefix, nested group or
 group middleware actually produced.
 
 ```shell
-php windwalker debug:routes
+php windwalker dump:routes
 ```
 
 By default routes are rendered as a tree following the group hierarchy. Group nodes show their prefix and the
@@ -52,45 +52,45 @@ Every example below can be combined with `-t`, `-d` or `--json`.
 
 ```shell
 # filter argument: name or pattern substring
-php windwalker debug:routes article
+php windwalker dump:routes article
 
 # -s / --search: search name, pattern, handler, middleware and group
-php windwalker debug:routes -s Maintenance
+php windwalker dump:routes -s Maintenance
 
 # --name: route name only
-php windwalker debug:routes --name article_item
+php windwalker dump:routes --name article_item
 
 # --pattern: route pattern only
-php windwalker debug:routes --pattern "/admin"
+php windwalker dump:routes --pattern "/admin"
 
 # -m / --middleware: short or full class name (inherited middlewares included)
-php windwalker debug:routes -m Csrf
-php windwalker debug:routes --middleware "App\\Middleware\\FrontMiddleware"
+php windwalker dump:routes -m Csrf
+php windwalker dump:routes --middleware "App\\Middleware\\FrontMiddleware"
 
 # --no-middleware: routes without any middleware
-php windwalker debug:routes --no-middleware
+php windwalker dump:routes --no-middleware
 
 # -g / --group: group name
-php windwalker debug:routes -g dashboard
+php windwalker dump:routes -g dashboard
 
 # -S / --stage: name prefix before "::"
-php windwalker debug:routes -S admin
+php windwalker dump:routes -S admin
 
 # -M / --method: HTTP method (routes without a method restriction also match)
-php windwalker debug:routes -M POST
+php windwalker dump:routes -M POST
 
 # --handler: handler string, e.g. a controller class name
-php windwalker debug:routes --handler DashboardController
+php windwalker dump:routes --handler DashboardController
 ```
 
 Combining filters (AND):
 
 ```shell
 # Admin routes under the dashboard group that pass through CsrfMiddleware and accept POST
-php windwalker debug:routes -S admin -g dashboard -m Csrf -M POST -t
+php windwalker dump:routes -S admin -g dashboard -m Csrf -M POST -t
 
 # Front routes whose pattern contains "article", as JSON
-php windwalker debug:routes --stage front --pattern article --json
+php windwalker dump:routes --stage front --pattern article --json
 ```
 
 ### Notes

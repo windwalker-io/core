@@ -20,10 +20,10 @@ use Windwalker\DI\Definition\ObjectBuilderDefinition;
 use Windwalker\Utilities\Arr;
 
 /**
- * The DebugConfigCommand class.
+ * The DumpConfigCommand class.
  */
 #[CommandWrapper(description: 'Print compiled config for debugging.')]
-class DebugConfigCommand implements CommandInterface, CompletionHandlerInterface
+class DumpConfigCommand implements CommandInterface, CompletionHandlerInterface
 {
     protected const string SECRET_PATTERN = '/(password|passwd|secret|token|private|api_?key|salt|dsn)/i';
 
