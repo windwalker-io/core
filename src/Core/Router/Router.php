@@ -10,6 +10,7 @@ use FastRoute\RouteCollector;
 use FastRoute\RouteParser\Std;
 use Psr\Http\Message\ServerRequestInterface;
 use Windwalker\Core\Event\CoreEventAwareTrait;
+use Windwalker\Core\Router\Exception\DuplicateRouteException;
 use Windwalker\Core\Router\Exception\RouteNotFoundException;
 use Windwalker\Core\Router\Exception\UnAllowedMethodException;
 use Windwalker\Event\EventAwareInterface;
@@ -39,11 +40,24 @@ class Router implements EventAwareInterface
         $this->routes = $routes;
     }
 
-    public function register(string|iterable|callable $paths): static
+    /**
+     * @param  bool  $strict  Throw DuplicateRouteException if route names are duplicated (for debug mode).
+     */
+    public function register(string|iterable|callable $paths, bool $strict = false): static
     {
         $creator = static::createRouteCreator()->load($paths);
 
-        $this->routes = array_merge($this->routes, $creator->compileRoutes());
+        $routes = $creator->compileRoutes($strict);
+
+        if ($strict) {
+            foreach ($routes as $name => $route) {
+                if (isset($this->routes[$name])) {
+                    throw DuplicateRouteException::forName((string) $name);
+                }
+            }
+        }
+
+        $this->routes = array_merge($this->routes, $routes);
 
         return $this;
     }

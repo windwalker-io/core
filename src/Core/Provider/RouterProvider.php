@@ -46,7 +46,7 @@ class RouterProvider implements ServiceProviderInterface, BootableProviderInterf
             $container->prepareSharedObject(
                 WsRouter::class,
                 function (WsRouter $router, Container $container) {
-                    return $router->register($container->getParam('routing.routes'));
+                    return $router->register($container->getParam('routing.routes'), $this->app->isDebug());
                 }
             )
                 ->alias(Router::class, WsRouter::class);
@@ -54,7 +54,7 @@ class RouterProvider implements ServiceProviderInterface, BootableProviderInterf
             $container->prepareSharedObject(
                 Router::class,
                 function (Router $router, Container $container) {
-                    return $router->register($container->getParam('routing.routes'));
+                    return $router->register($container->getParam('routing.routes'), $this->app->isDebug());
                 }
             );
         }

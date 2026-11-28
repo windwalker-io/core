@@ -15,5 +15,5 @@ interface RouteCreatorInterface
 
     public function register(callable $callable): static;
 
-    public function compileRoutes(): array;
+    public function compileRoutes(bool $strict = false): array;
 }

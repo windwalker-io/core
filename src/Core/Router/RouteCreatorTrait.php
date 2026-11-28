@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Windwalker\Core\Router;
 
+use Windwalker\Core\Router\Exception\DuplicateRouteException;
 use Windwalker\Data\Collection;
 use Windwalker\Utilities\Arr;
 use Windwalker\Utilities\TypeCast;
@@ -33,6 +34,11 @@ trait RouteCreatorTrait
      * @var  Collection
      */
     protected Collection $preparedGroups;
+
+    /**
+     * @var  string[]
+     */
+    protected array $duplicatedNames = [];
     /**
      * RouteCreator constructor.
      *
@@ -70,7 +76,13 @@ trait RouteCreatorTrait
 
         $route = new Route($name, $pattern);
 
-        $this->routes[implode('.', $groupNames)] = $route;
+        $routeKey = implode('.', $groupNames);
+
+        if (isset($this->routes[$routeKey])) {
+            $this->duplicatedNames[] = $routeKey;
+        }
+
+        $this->routes[$routeKey] = $route;
 
         $route->setOptions($options);
 
@@ -296,13 +308,26 @@ trait RouteCreatorTrait
         return $this->routes->dump();
     }
 
-    public function compileRoutes(): array
+    /**
+     * @param  bool  $strict  Throw exception if route name is duplicated.
+     */
+    public function compileRoutes(bool $strict = false): array
     {
         $routes = [];
 
+        if ($strict && $this->duplicatedNames !== []) {
+            throw DuplicateRouteException::forName($this->duplicatedNames[0]);
+        }
+
         foreach ($this->getRoutes() as $route) {
             $route = $route->compile();
-            $routes[$route->getName()] = $route;
+            $name = $route->getName();
+
+            if ($strict && isset($routes[$name])) {
+                throw DuplicateRouteException::forName($name);
+            }
+
+            $routes[$name] = $route;
         }
 
         return $routes;
