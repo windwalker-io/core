@@ -347,4 +347,32 @@ class WindwalkerExtensionTest extends TestCase
 
         self::assertSame($content, $handleInPageAssets($content));
     }
+
+    #[Test]
+    public function inlineTsToLoaderCompilesKebabCaseMacroProps(): void
+    {
+        $extension = new WindwalkerExtension($this->createStub(ApplicationInterface::class));
+        $inlineTsToLoader = $extension->getParsers()[1];
+
+        $content = '<script data-macro="x" lang="ts" type="module" data-prop:foo-bar="$a">let a = 1;</script>';
+
+        self::assertSame(
+            "<?php \$asset->importSyncByApp('inline:x', ['fooBar' => \$a,]); ?>",
+            $inlineTsToLoader($content)
+        );
+    }
+
+    #[Test]
+    public function inlineTsToLoaderThrowsWhenMacroPropUsesCamelCase(): void
+    {
+        $extension = new WindwalkerExtension($this->createStub(ApplicationInterface::class));
+        $inlineTsToLoader = $extension->getParsers()[1];
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Macro "x" prop "fooBar" must not use camelCase');
+
+        $inlineTsToLoader(
+            '<script data-macro="x" lang="ts" type="module" data-prop:fooBar="$a">let a = 1;</script>'
+        );
+    }
 }

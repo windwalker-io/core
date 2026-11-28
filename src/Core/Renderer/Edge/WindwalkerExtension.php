@@ -392,6 +392,19 @@ class WindwalkerExtension implements
                     return $matches[0];
                 }
 
+                // HTML attribute names are case-insensitive, camelCase will be lowercased by the parser
+                if (preg_match('/<script\b[^>]*\sdata-prop:([^\s=>\/]*[A-Z][^\s=>\/]*)/s', $matches[0], $m)) {
+                    throw new \InvalidArgumentException(
+                        sprintf(
+                            'Macro "%s" prop "%s" must not use camelCase, HTML attributes are case-insensitive. '
+                            . 'Use kebab-case or lowercase instead (e.g. "data-prop:%s").',
+                            $id,
+                            $m[1],
+                            strtolower(preg_replace('/(?<!^)[A-Z]/', '-$0', $m[1]))
+                        )
+                    );
+                }
+
                 if ($element->getAttribute('lang') === 'ts' && trim($element->textContent)) {
                     $propString = '[';
                     foreach ($element->dataset->toArray() as $k => $v) {
