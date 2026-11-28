@@ -8,6 +8,7 @@
         "php": ">=8.4.6",
         "ext-json": "*",
         "laravel/serializable-closure": "^2.0",
+        "laravel/prompts": "^0.3.28",
         "psr/clock": "^1.0",
         "fakerphp/faker": "^1.0",
         "fig/link-util": "^1.2",
@@ -57,8 +58,8 @@
     },
     "scripts": {
         "test": "phpunit",
-        "cs-check": "bash bin/php-cs-fixer check --diff",
-        "cs-fix": "bash bin/php-cs-fixer fix",
+        "cs-check": "bin/cs-fixer.php check --diff",
+        "cs-fix": "bin/cs-fixer.php fix",
         "prepare-hooks": "git config core.hooksPath .githooks",
         "remove-hooks": "git config --local --unset core.hooksPath"
     },
