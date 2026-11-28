@@ -424,12 +424,14 @@ class View implements EventAwareInterface, \ArrayAccess
                 $js = Path::stripExtension($js);
 
                 if (is_numeric($name)) {
+                    $asset->preloadViewModule("{$vmName}/$js");
                     $asset->importByApp(
                         'view:' . md5("{$vmName}/$js"),
                         $this->app->isDebug() ? ['comment' => "/* {$vmName}/$js */"] : []
                     );
                 } elseif ($name === $this->layout) {
                     foreach ((array) $js as $j) {
+                        $asset->preloadViewModule("{$vmName}/$j");
                         $asset->importByApp(
                             'view:' . md5("{$vmName}/$j"),
                             $this->app->isDebug() ? ['comment' => "/* {$vmName}/$j */"] : []

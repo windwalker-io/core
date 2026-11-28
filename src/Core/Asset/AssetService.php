@@ -110,6 +110,23 @@ class AssetService implements EventAwareInterface
     protected PromiseScope $mainScope;
 
     /**
+     * @var  array<string, true>
+     */
+    protected array $modulePreloads = [];
+
+    protected bool $modulePreloadEnabled = true;
+
+    /**
+     * Opt-out view module preload for the current request.
+     */
+    public function disableModulePreload(bool $disable = true): static
+    {
+        $this->modulePreloadEnabled = !$disable;
+
+        return $this;
+    }
+
+    /**
      * @var  array<PromiseScope>
      */
     protected array $importScopes = [];
@@ -226,6 +243,38 @@ class AssetService implements EventAwareInterface
         $attrs['async'] = true;
 
         return $this->addLink('scripts', $url, $options, $attrs);
+    }
+
+    /**
+     * Add `<link rel="modulepreload">` for a JS chunk.
+     */
+    public function modulePreload(string $url): static
+    {
+        $this->modulePreloads[$this->handleUri($url)] = true;
+
+        return $this;
+    }
+
+    /**
+     * Preload the chunks and CSS of a view module by its plain key, using the Vite manifest.
+     */
+    public function preloadViewModule(string $key): static
+    {
+        if (!$this->modulePreloadEnabled) {
+            return $this;
+        }
+
+        $assets = $this->vite->resolveViewModuleAssets($key);
+
+        foreach ($assets['js'] as $file) {
+            $this->modulePreload($file);
+        }
+
+        foreach ($assets['css'] as $file) {
+            $this->css($file);
+        }
+
+        return $this;
     }
 
     public function importModule(string $url, ?string $body = null, array $options = []): static
@@ -448,6 +497,12 @@ class AssetService implements EventAwareInterface
 
         $withInternal = $event->isWithInternal();
         $html = $event->html;
+
+        if (!$footer) {
+            foreach (array_keys($this->modulePreloads) as $href) {
+                $html[] = (string) h('link', ['rel' => 'modulepreload', 'href' => $this->appendVersion($href)], null);
+            }
+        }
 
         foreach ($event->links as $url => $style) {
             if ($style->isFooter() !== $footer) {

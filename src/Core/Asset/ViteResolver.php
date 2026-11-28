@@ -103,6 +103,89 @@ class ViteResolver
         return $manifest['css'] ?? [];
     }
 
+    /**
+     * Resolve the JS chunks and CSS files a `view:{md5}` module needs, from the manifest.
+     *
+     * @param  string  $key  Plain module key, e.g. `front/home/home`.
+     *
+     * @return  array{js: string[], css: string[]}
+     */
+    public function resolveViewModuleAssets(string $key): array
+    {
+        $result = ['js' => [], 'css' => []];
+
+        if (!$this->config->get('modulepreload', true) || $this->serverIsRunning()) {
+            return $result;
+        }
+
+        $src = $this->getViewModuleMap()[strtolower($key)] ?? null;
+
+        if ($src === null) {
+            return $result;
+        }
+
+        $manifest = $this->getManifest();
+        $visited = [];
+
+        $walk = function (string $name) use (&$walk, &$visited, &$result, $manifest) {
+            if (isset($visited[$name]) || !isset($manifest[$name])) {
+                return;
+            }
+
+            $visited[$name] = true;
+            $chunk = $manifest[$name];
+
+            if (!empty($chunk['file']) && str_ends_with($chunk['file'], '.js')) {
+                $result['js'][] = $chunk['file'];
+            }
+
+            foreach ($chunk['css'] ?? [] as $css) {
+                $result['css'][] = $css;
+            }
+
+            foreach ($chunk['imports'] ?? [] as $import) {
+                $walk($import);
+            }
+        };
+
+        $walk($src);
+
+        $result['css'] = array_values(array_unique($result['css']));
+
+        return $result;
+    }
+
+    /**
+     * Map plain view module keys (as hashed by fusion `jsModulizeDeep`) to manifest keys.
+     *
+     * @return  array<string, string>
+     */
+    protected function getViewModuleMap(): array
+    {
+        return $this->once(
+            'view.module.map',
+            function () {
+                $map = [];
+
+                foreach ($this->getManifest() ?? [] as $name => $chunk) {
+                    if (empty($chunk['isDynamicEntry'])) {
+                        continue;
+                    }
+
+                    if (!preg_match('#/Module/([^/]+)/(.+)\.[jt]s$#', $name, $m)) {
+                        continue;
+                    }
+
+                    $path = preg_replace('#assets/#', '', $m[2], 1);
+
+                    $map[strtolower($m[1] . '/' . $path)] = $name;
+                }
+
+                return $map;
+            }
+        );
+    }
+
     public function prependHost(string $uri): string
     {
         return rtrim((string) $this->getServerHost(), '/') . '/' . ltrim($uri, '/');
