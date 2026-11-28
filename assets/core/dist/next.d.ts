@@ -11,7 +11,7 @@ import { ProcessorPreview } from '@windwalker-io/fusion-next';
 
 export declare function cloneAssets(patterns: Record<string, string>): {
     config(taskName: string, builder: ConfigBuilder): MaybePromise<any>;
-    preview(): MaybePromise<ProcessorPreview[]>;
+    preview(): MaybePromise< ProcessorPreview[]>;
 };
 
 export declare function containsMiddleGlob(str: string): boolean;
@@ -56,7 +56,7 @@ export declare function injectSystemJS(systemPath?: string, filter?: (file: Outp
 
 export declare function installVendors(npmVendors?: string[], to?: string): {
     config(taskName: string, builder: ConfigBuilder): MaybePromise<any>;
-    preview(): MaybePromise<ProcessorPreview[]>;
+    preview(): MaybePromise< ProcessorPreview[]>;
 };
 
 export declare function jsModulize(entry: string, dest: string, options?: JsModulizeOptions): JsModulizeProcessor;

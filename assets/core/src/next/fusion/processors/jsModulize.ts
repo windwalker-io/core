@@ -144,8 +144,25 @@ export class JsModulizeProcessor implements ProcessorInterface {
 
         fs.ensureDirSync(tmpPath);
 
+        const macroSources: Record<string, string> = {};
+        const browserWarnings: string[] = [];
+
         for (const result of bladeScripts) {
           let key = result.as;
+          const source = result.file.fullpath;
+
+          if (macroSources[key] !== undefined) {
+            console.warn(
+              `\x1b[33m[fusion] Duplicate JS macro "${key}" detected, ` +
+              `"${source}" overrides "${macroSources[key]}".\x1b[0m`
+            );
+
+            browserWarnings.push(
+              `[fusion] JS macro "${key}" in "${macroSources[key]}" is overridden by "${source}".`
+            );
+          }
+
+          macroSources[key] = source;
           const filename = result.path
             .split(/\\|\//g)
             .pop()
@@ -176,6 +193,15 @@ export class JsModulizeProcessor implements ProcessorInterface {
         }
 
         listJS += `}`;
+
+        // Warn in browser console when running dev server
+        if (builder.server && browserWarnings.length > 0) {
+          const warns = browserWarnings
+            .map((msg) => `console.warn(${JSON.stringify(msg)})`)
+            .join(', ');
+
+          listJS = `(${warns}, ${listJS})`;
+        }
 
         // Listen extra files
         // builder.watches.push(...listens);
