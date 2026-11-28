@@ -36,6 +36,8 @@ class ServerStartCommand implements CommandInterface, SignalableCommandInterface
 
     protected string $name = '';
 
+    protected string $engineName = '';
+
     /**
      * ServeCommand constructor.
      */
@@ -162,6 +164,7 @@ class ServerStartCommand implements CommandInterface, SignalableCommandInterface
         $this->name = $name;
 
         $engineName = $engineName ?: $io->getOption('engine');
+        $this->engineName = $engineName;
         $host = $io->getOption('host');
 
         [$domain, $port] = explode(':', $host) + [null, null];
@@ -253,12 +256,13 @@ class ServerStartCommand implements CommandInterface, SignalableCommandInterface
     public function handleSignal(int $signal, int|false $previousExitCode = 0): false|int
     {
         $name = $this->name ?: $this->io->getOption('name');
-        $engineName = $this->io->getOption('engine');
+        $engineName = $this->engineName ?: $this->io->getOption('engine');
 
         $engine = $this->createEngine($engineName, $name, $this->io);
 
         if ($engine instanceof ServerProcessManageInterface) {
-            $engine->stopServer();
+            // SIGINT/SIGTERM: stop gracefully so in-flight requests can finish
+            $engine->stopServer(true);
         }
 
         return 0;

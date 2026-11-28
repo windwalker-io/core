@@ -231,11 +231,30 @@ class SwooleEngine implements CliServerEngineInterface, ServerProcessManageInter
         return static::signal($state->getMasterPid(), SIGUSR1);
     }
 
-    public function stopServer(): bool
+    public function stopServer(bool $graceful = false, int $timeout = 30): bool
     {
         $state = $this->serverStateManager->getState();
         $masterId = $state->getMasterPid();
         $managerId = $state->getManagerPid();
+
+        if ($graceful && $masterId && $this->isAlive($masterId)) {
+            // SIGTERM lets Swoole workers finish current requests before exit
+            self::signal($masterId, SIGTERM);
+
+            $deadline = microtime(true) + $timeout;
+
+            while ($this->isAlive($masterId) && microtime(true) < $deadline) {
+                usleep(1000 * 100);
+            }
+
+            if (!$this->isAlive($masterId)) {
+                $this->clearStateFile();
+
+                return true;
+            }
+
+            $this->output->writeln('Graceful shutdown timed out, force killing server.');
+        }
 
         $workerPids = $this->app->runProcess('pgrep -P ' . $managerId)
             ->getOutput();
