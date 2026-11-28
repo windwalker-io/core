@@ -40,7 +40,7 @@ class QueueRetryCommand implements CommandInterface
         $command->addArgument(
             'ids',
             InputArgument::IS_ARRAY,
-            'Job IDs.'
+            'Job IDs. Supports numeric ranges, e.g. "5" "10-20".'
         );
         $command->addOption(
             'delay',
@@ -53,13 +53,61 @@ class QueueRetryCommand implements CommandInterface
             'all',
             'a',
             InputOption::VALUE_NONE,
-            'Retry all failed jobs.',
+            'Retry all failed jobs (or all matched jobs if filters are given).',
         );
         $command->addOption(
             'failer',
             null,
             InputOption::VALUE_REQUIRED,
             'Failer connection.',
+        );
+        $command->addOption(
+            'since',
+            null,
+            InputOption::VALUE_REQUIRED,
+            'Only jobs failed at or after this time, e.g. "2026-01-01" or "-2 hours".',
+        );
+        $command->addOption(
+            'until',
+            null,
+            InputOption::VALUE_REQUIRED,
+            'Only jobs failed at or before this time.',
+        );
+        $command->addOption(
+            'channel',
+            'c',
+            InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY,
+            'Only jobs of this channel (queue). Can be repeated.',
+        );
+        $command->addOption(
+            'connection',
+            'C',
+            InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY,
+            'Only jobs of this queue connection. Can be repeated.',
+        );
+        $command->addOption(
+            'exception',
+            'e',
+            InputOption::VALUE_REQUIRED,
+            'Only jobs whose exception message contains this text.',
+        );
+        $command->addOption(
+            'job',
+            'j',
+            InputOption::VALUE_REQUIRED,
+            'Only jobs whose body contains this text (e.g. a job class name).',
+        );
+        $command->addOption(
+            'limit',
+            'l',
+            InputOption::VALUE_REQUIRED,
+            'Retry at most N jobs (oldest first).',
+        );
+        $command->addOption(
+            'dry-run',
+            null,
+            InputOption::VALUE_NONE,
+            'Only list matched jobs, do not retry them.',
         );
     }
 
@@ -78,59 +126,160 @@ class QueueRetryCommand implements CommandInterface
         $failerName = $io->getOption('failer');
         $failer = $this->app->retrieve(QueueFailerInterface::class, tag: $failerName);
 
-        $all = $io->getOption('all');
-        $delay = $io->getOption('delay');
+        $delay = (int) $io->getOption('delay');
+        $dryRun = (bool) $io->getOption('dry-run');
+        $idArgs = $io->getArgument('ids');
 
-        if ($all) {
-            $ids = (function () use ($failer) {
-                foreach ($failer->all() as $item) {
-                    yield $item['id'];
-                }
-            })();
-        } else {
-            $ids = $io->getArgument('ids');
+        $since = $this->parseTime($io->getOption('since'), '--since');
+        $until = $this->parseTime($io->getOption('until'), '--until');
+        $channels = $io->getOption('channel');
+        $connections = $io->getOption('connection');
+        $exception = $io->getOption('exception');
+        $job = $io->getOption('job');
+        $limit = $io->getOption('limit');
 
-            if ($ids === []) {
-                throw new InvalidArgumentException(
-                    'Please provide at least 1 ID or use --all option.'
-                );
-            }
+        $hasFilter = $since !== null || $until !== null || $channels !== [] || $connections !== []
+            || $exception !== null || $job !== null || $limit !== null;
+
+        if ($idArgs === [] && !$hasFilter && !$io->getOption('all')) {
+            throw new InvalidArgumentException(
+                'Please provide IDs, a filter option, or use --all option.'
+            );
         }
 
-        foreach ($ids as $id) {
-            $failed = $failer->get($id);
+        $items = $this->collect($failer, $idArgs);
 
-            if ($failed === null) {
+        $matched = [];
+
+        foreach ($items as $item) {
+            $created = isset($item['created']) ? strtotime((string) $item['created']) : false;
+
+            if ($since !== null && ($created === false || $created < $since)) {
                 continue;
             }
 
-            $connection = $failed['connection'] ?? null;
+            if ($until !== null && ($created === false || $created > $until)) {
+                continue;
+            }
 
-            $queue = $this->app->retrieve(Queue::class, tag: $connection);
+            if ($channels !== [] && !in_array($item['channel'] ?? null, $channels, true)) {
+                continue;
+            }
 
-            $queue->pushRaw(json_decode($failed['body'], true), (int) $delay, $failed['channel']);
+            if ($connections !== [] && !in_array($item['connection'] ?? null, $connections, true)) {
+                continue;
+            }
 
-            if (!$all) {
-                $io->writeln(
-                    sprintf(
-                        'Resend failed-job: <info>%s</info> to connection: <info>%s</info> '
-                        . 'queue: <comment>%s</comment>',
-                        $id,
-                        $connection,
-                        $failed['channel']
-                    )
-                );
+            if ($exception !== null && !str_contains((string) ($item['exception'] ?? ''), $exception)) {
+                continue;
+            }
+
+            if ($job !== null && !str_contains((string) ($item['body'] ?? ''), $job)) {
+                continue;
+            }
+
+            $matched[] = $item;
+        }
+
+        usort(
+            $matched,
+            static fn($a, $b) => strcmp((string) ($a['created'] ?? ''), (string) ($b['created'] ?? ''))
+        );
+
+        if ($limit !== null) {
+            $matched = array_slice($matched, 0, max(0, (int) $limit));
+        }
+
+        foreach ($matched as $item) {
+            $id = $item['id'];
+            $connection = $item['connection'] ?? null;
+
+            if (!$dryRun) {
+                $queue = $this->app->retrieve(Queue::class, tag: $connection);
+
+                $queue->pushRaw(json_decode($item['body'], true), $delay, $item['channel']);
 
                 $failer->remove($id);
             }
+
+            $io->writeln(
+                sprintf(
+                    '%s failed-job: <info>%s</info> to connection: <info>%s</info> '
+                    . 'queue: <comment>%s</comment>',
+                    $dryRun ? 'Matched' : 'Resend',
+                    $id,
+                    $connection,
+                    $item['channel']
+                )
+            );
         }
 
-        if ($all) {
-            $io->writeln('Flush all failed-jobs');
-
-            $failer->clear();
-        }
+        $io->writeln(sprintf('%s %d job(s).', $dryRun ? 'Matched' : 'Retried', count($matched)));
 
         return 0;
+    }
+
+    /**
+     * @return  array<array>
+     */
+    protected function collect(QueueFailerInterface $failer, array $idArgs): array
+    {
+        if ($idArgs === []) {
+            return array_map(static fn($item) => (array) $item, iterator_to_array($failer->all(), false));
+        }
+
+        $items = [];
+        $ranges = [];
+
+        foreach ($idArgs as $arg) {
+            $arg = (string) $arg;
+
+            // String/UUID ids may contain "-", so an exact id match always wins over a range.
+            $item = $failer->get($arg);
+
+            if ($item !== null) {
+                $items[(string) $item['id']] = $item;
+                continue;
+            }
+
+            if (preg_match('/^(\d+)-(\d+)$/', $arg, $m)) {
+                $ranges[] = [(int) min($m[1], $m[2]), (int) max($m[1], $m[2])];
+            }
+        }
+
+        if ($ranges !== []) {
+            foreach ($failer->all() as $item) {
+                $item = (array) $item;
+                $id = $item['id'];
+
+                if (!is_numeric($id)) {
+                    continue;
+                }
+
+                foreach ($ranges as [$min, $max]) {
+                    if ($id >= $min && $id <= $max) {
+                        $items[(string) $id] = $item;
+                        break;
+                    }
+                }
+            }
+        }
+
+        return array_values($items);
+    }
+
+    protected function parseTime(?string $time, string $option): ?int
+    {
+        if ($time === null) {
+            return null;
+        }
+
+        $ts = strtotime($time);
+
+        if ($ts === false) {
+            throw new InvalidArgumentException("Invalid time for $option: $time");
+        }
+
+        return $ts;
     }
 }
