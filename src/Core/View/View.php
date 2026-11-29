@@ -222,6 +222,10 @@ class View implements EventAwareInterface, \ArrayAccess
             $this->injectData($vm, $data);
         }
 
+        if (!$this->isChild()) {
+            $this->runViewMetadata($vm);
+        }
+
         // @event Before Render
         $event = $this->emit(
             new BeforeRenderEvent(
@@ -380,6 +384,24 @@ class View implements EventAwareInterface, \ArrayAccess
         }
     }
 
+    protected function runViewMetadata(object $vm): void
+    {
+        $methods = new ReflectionClass($vm)->getMethods();
+
+        foreach ($methods as $method) {
+            if (has_attributes($method, ViewMetadata::class)) {
+                $this->app->call(
+                    $method->getClosure($vm),
+                    [
+                        self::class => $this,
+                        'view' => $this,
+                        ...$this->data,
+                    ]
+                );
+            }
+        }
+    }
+
     protected function prepareHtmlFrame(object $vm): void
     {
         $asset = $this->asset;
@@ -388,21 +410,6 @@ class View implements EventAwareInterface, \ArrayAccess
 
         if (!$this->isChild()) {
             $this->addBodyClass($vm::class);
-
-            $methods = new ReflectionClass($vm)->getMethods();
-
-            foreach ($methods as $method) {
-                if (has_attributes($method, ViewMetadata::class)) {
-                    $this->app->call(
-                        $method->getClosure($vm),
-                        [
-                            self::class => $this,
-                            'view' => $this,
-                            ...$this->data,
-                        ]
-                    );
-                }
-            }
         }
 
         $cssList = $this->getOption('css');
