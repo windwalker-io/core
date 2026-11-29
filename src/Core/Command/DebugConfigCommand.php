@@ -23,7 +23,7 @@ use Windwalker\Utilities\Arr;
  * The DumpConfigCommand class.
  */
 #[CommandWrapper(description: 'Print compiled config for debugging.')]
-class DumpConfigCommand implements CommandInterface, CompletionHandlerInterface
+class DebugConfigCommand implements CommandInterface, CompletionHandlerInterface
 {
     protected const string SECRET_PATTERN = '/(password|passwd|secret|token|private|api_?key|salt|dsn)/i';
 

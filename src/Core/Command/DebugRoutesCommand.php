@@ -17,10 +17,10 @@ use Windwalker\Core\Router\Router;
 use Windwalker\DI\Definition\ObjectBuilderDefinition;
 
 /**
- * The DumpRoutesCommand class.
+ * The DebugRoutesCommand class.
  */
 #[CommandWrapper(description: 'Print compiled routes for debugging.')]
-class DumpRoutesCommand implements CommandInterface
+class DebugRoutesCommand implements CommandInterface
 {
     public function __construct(protected Router $router) {}
 
