@@ -10,6 +10,8 @@ use Windwalker\Authorization\Authorization;
 use Windwalker\Authorization\AuthorizationInterface;
 use Windwalker\Authorization\PolicyProviderInterface;
 use Windwalker\Core\Auth\AuthService;
+use Windwalker\Core\Auth\NullUserAuthAdapter;
+use Windwalker\Core\Auth\UserAuthAdapterInterface;
 use Windwalker\DI\Container;
 use Windwalker\DI\ServiceProviderInterface;
 
@@ -58,5 +60,8 @@ class AuthProvider implements ServiceProviderInterface
             ->alias(AuthorizationInterface::class, Authorization::class);
 
         $container->prepareSharedObject(AuthService::class);
+
+        $container->prepareSharedObject(NullUserAuthAdapter::class)
+            ->alias(UserAuthAdapterInterface::class, NullUserAuthAdapter::class);
     }
 }
