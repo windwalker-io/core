@@ -24,7 +24,7 @@ export default defineConfig(({ mode }) => {
         },
         output: {
           format: 'system',
-          inlineDynamicImports: false,
+          codeSplitting: true,
           entryFileNames(chunkInfo) {
             if (chunkInfo.name === 'debugger') {
               return 'debugger.js';

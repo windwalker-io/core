@@ -24,6 +24,8 @@ class DashboardRepository
 
     public function getDataByPath(string $id, string $path = ''): mixed
     {
+        $this->assertDevMode();
+
         [$section, $path] = explode('::', $path, 2) + ['', ''];
 
         $data = $this->getItem($id, $section);
@@ -37,6 +39,8 @@ class DashboardRepository
 
     public function getItem(string $id, string $section = 'basic'): Collection
     {
+        $this->assertDevMode();
+
         if (!preg_match('/^[\w.\-]+$/', $id) || str_contains($id, '..')) {
             throw new RuntimeException('Invalid ID.');
         }
@@ -72,6 +76,10 @@ class DashboardRepository
      */
     public function getItems(int $limit = 100, bool $includeData = false): array
     {
+        if (!$this->isDevMode()) {
+            return [];
+        }
+
         return $this->once('items', function () use ($includeData, $limit) {
             $folders = $this->getFilesOrFolders();
 
@@ -105,6 +113,10 @@ class DashboardRepository
      */
     public function getFilesOrFolders(): iterable
     {
+        if (!$this->isDevMode()) {
+            return [];
+        }
+
         $dir = $this->getCacheFolder();
 
         if (!$dir->isDir()) {
@@ -186,6 +198,21 @@ class DashboardRepository
             } catch (Throwable $e) {
                 // Ignore error
             }
+        }
+    }
+
+    /**
+     * Debugger data is only readable when APP_ENV is "dev".
+     */
+    protected function isDevMode(): bool
+    {
+        return env('APP_ENV') === 'dev';
+    }
+
+    protected function assertDevMode(): void
+    {
+        if (!$this->isDevMode()) {
+            throw new RuntimeException('Debugger is disabled.', 400);
         }
     }
 

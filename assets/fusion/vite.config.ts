@@ -37,12 +37,12 @@ export default defineConfig(({ mode }) => {
           {
             format: 'es',
             entryFileNames: 'index.js',
-            inlineDynamicImports: true,
+            codeSplitting: false,
           },
           {
             format: 'cjs',
             entryFileNames: 'index.cjs',
-            inlineDynamicImports: true,
+            codeSplitting: false,
             exports: 'named',
           },
         ],
