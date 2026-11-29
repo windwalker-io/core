@@ -60,18 +60,26 @@ class CreateCommand extends AbstractMigrationCommand implements InteractInterfac
     public function interact(IOInterface $io): void
     {
         if (!$io->getArgument('entity')) {
-            $classes = iterator_to_array($this->classFinder->findClasses('App\\Entity'));
-            $ignore = '** IGNORE **';
-            array_unshift($classes, $ignore);
+            $classes = iterator_to_array($this->classFinder->findClasses('App\\Entity'), false);
 
-            $value = $io->askChoice(
-                '<question>Entity name?</question>',
-                $classes,
-                '0'
-            );
+            if ($classes !== []) {
+                $ignore = '** IGNORE **';
 
-            if ($value !== $ignore) {
-                $io->setArgument('entity', $value);
+                $options = [$ignore => $ignore];
+
+                foreach ($classes as $class) {
+                    $options[$class] = $class;
+                }
+
+                $value = $io->askSelect(
+                    'Entity name?',
+                    $options,
+                    $ignore
+                );
+
+                if ($value !== $ignore) {
+                    $io->setArgument('entity', $value);
+                }
             }
         }
         // $io->getArgument('entity') ?: $io->ask(
@@ -99,13 +107,13 @@ class CreateCommand extends AbstractMigrationCommand implements InteractInterfac
         //     )
         // );
         if ($io->getOption('update') === null) {
-            $update = $io->askChoice(
-                '<question>Is an update or create new entity?</question>',
+            $update = $io->askSelect(
+                'Is an update or create new entity?',
                 [
-                    '1' => 'create',
-                    '2' => 'update',
+                    'create' => 'create',
+                    'update' => 'update',
                 ],
-                '1'
+                'create'
             );
 
             $io->setOption('update', $update === 'update');
