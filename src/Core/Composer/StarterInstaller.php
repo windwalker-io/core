@@ -46,7 +46,8 @@ class StarterInstaller
     public static function appName(Event $event): void
     {
         $io = $event->getIO();
-        $name = trim((string) $io->ask('App Name: '));
+        $name = static::env('STARTER_APP_NAME');
+        $name = trim((string) ($name ?? $io->ask('App Name: ', '')));
 
         if (!$name) {
             return;
@@ -106,16 +107,23 @@ class StarterInstaller
 
         $vars = [];
 
-        $secret = $io->ask(
-            "\nEnter a custom secret [Leave empty to auto generate]: ",
-            ''
-        ) ?: static::genSecretCode();
+        $secret = static::env('STARTER_APP_SECRET')
+            ?? $io->ask(
+                "\nEnter a custom secret [Leave empty to auto generate]: ",
+                ''
+            );
+        $secret = $secret ?: static::genSecretCode();
 
         $vars['APP_SECRET'] = $secret;
 
         $installDb = false;
 
-        if ($io->askConfirmation("\nDo you want to use database? [Y/n]: ", true)) {
+        $useDb = static::env('STARTER_USE_DATABASE');
+        $useDb = $useDb !== null
+            ? filter_var($useDb, FILTER_VALIDATE_BOOLEAN)
+            : $io->askConfirmation("\nDo you want to use database? [Y/n]: ", true);
+
+        if ($useDb) {
             $supportedDrivers = [
                 'pdo_mysql',
                 'mysqli',
@@ -126,7 +134,13 @@ class StarterInstaller
                 'pdo_sqlite',
             ];
 
-            if (PHP_OS_FAMILY === 'Windows') {
+            $envDriver = static::env('STARTER_DATABASE_DRIVER');
+
+            if ($envDriver !== null) {
+                $driver = $envDriver;
+            } elseif (!$io->isInteractive()) {
+                $driver = 'pdo_mysql';
+            } elseif (PHP_OS_FAMILY === 'Windows') {
                 $io->write('Please select database drivers: ');
 
                 foreach ($supportedDrivers as $i => $driver) {
@@ -148,10 +162,14 @@ class StarterInstaller
             $io->write('Selected driver: ' . $driver);
 
             $vars['DATABASE_DRIVER'] = $driver;
-            $vars['DATABASE_HOST'] = $io->ask('Database host [localhost]: ', 'localhost');
-            $vars['DATABASE_NAME'] = $io->ask("Database name [$appName]: ", $appName);
-            $vars['DATABASE_USER'] = $io->ask('Database user [root]: ', 'root');
-            $vars['DATABASE_PASSWORD'] = $io->askAndHideAnswer('Database password: ');
+            $vars['DATABASE_HOST'] = static::env('STARTER_DATABASE_HOST')
+                ?? $io->ask('Database host [localhost]: ', 'localhost');
+            $vars['DATABASE_NAME'] = static::env('STARTER_DATABASE_NAME')
+                ?? $io->ask("Database name [$appName]: ", $appName);
+            $vars['DATABASE_USER'] = static::env('STARTER_DATABASE_USER')
+                ?? $io->ask('Database user [root]: ', 'root');
+            $vars['DATABASE_PASSWORD'] = static::env('STARTER_DATABASE_PASSWORD')
+                ?? $io->askAndHideAnswer('Database password: ') ?? '';
 
             $installDb = true;
         }
@@ -173,6 +191,20 @@ class StarterInstaller
         $io->write('');
         $io->write('Env setting complete.');
         $io->write('');
+    }
+
+    /**
+     * Read a non-empty preset value from environment, or null if not set.
+     */
+    protected static function env(string $name): ?string
+    {
+        $value = $_SERVER[$name] ?? $_ENV[$name] ?? getenv($name);
+
+        if ($value === false || $value === null || $value === '') {
+            return null;
+        }
+
+        return (string) $value;
     }
 
     /**
