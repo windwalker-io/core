@@ -1,3 +1,7 @@
+# Bash scripts
+/resources/shell/autocomplete/bash text eol=lf
+/tests/Core/Command/bash-completion.sh text eol=lf
+
 # Folders
 /.agents export-ignore
 /.githooks export-ignore

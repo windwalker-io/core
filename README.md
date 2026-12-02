@@ -12,6 +12,14 @@ This is the framework extended library for Windwalker Starter application.
 
 Please see [Windwalker Starter](https://github.com/ventoviro/windwalker-starter)
 
+### Bash completion
+
+In Bash on macOS, Linux, or Windows (Git Bash), run
+`php windwalker auto-complete --shell-type=bash` and open a new Bash session.
+Use Tab after `./windwalker` (or `windwalker` if it is on `PATH`). The hook does
+not require `bash-completion`. If you previously added a manual Windwalker
+completion script, remove its `source` line to avoid overriding the new hook.
+
 ## About Windwalker
 
 See [Windwalker Framework](https://github.com/ventoviro/windwalker)

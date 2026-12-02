@@ -1,0 +1,42 @@
+{name}() {
+    local script="$1" result line prefix='' before equals
+    COMPREPLY=()
+
+    if [[ $script != */* ]]; then
+        script=$(type -P -- "$script") || return 1
+    fi
+
+    # Raw output avoids PHP's platform-dependent shell quoting.
+    result=$(
+        MSYS2_ENV_CONV_EXCL="${MSYS2_ENV_CONV_EXCL:+$MSYS2_ENV_CONV_EXCL;}CMDLINE_CONTENTS" \
+        CMDLINE_CONTENTS="$COMP_LINE" \
+        CMDLINE_CURSOR_INDEX="$COMP_POINT" \
+        CMDLINE_WORDBREAKS="$COMP_WORDBREAKS" \
+        php "$script" _completion --shell-type=raw --no-ansi </dev/null
+    ) || return
+
+    local LC_ALL=C
+    before=${COMP_LINE:0:COMP_POINT}
+    before=${before##*[[:space:]]}
+
+    # Readline replaces only the part after a word break, not the full candidate.
+    if [[ $COMP_WORDBREAKS == *:* && $before == *:* ]]; then
+        prefix=${before%:*}:
+    fi
+
+    if [[ $COMP_WORDBREAKS == *=* && $before == *=* ]]; then
+        equals=${before%=*}=
+        if [[ ${#equals} -gt ${#prefix} ]]; then
+            prefix=$equals
+        fi
+    fi
+
+    while IFS= read -r line; do
+        line=${line%$'\r'}
+        if [[ -n $line ]]; then
+            COMPREPLY+=("${line#"$prefix"}")
+        fi
+    done <<< "$result"
+}
+
+complete -o default -o filenames -F {name} windwalker ./windwalker

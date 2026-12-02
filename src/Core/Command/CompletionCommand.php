@@ -58,24 +58,47 @@ class CompletionCommand implements CommandInterface
 
     protected function register(string $shell): int
     {
-        $home = $_SERVER['HOME'] ?? '~';
+        $shell = strtolower($shell);
+
+        if (!in_array($shell, ['zsh', 'bash'], true)) {
+            throw new RuntimeException('No support for <info>' . $shell . '</info> now.');
+        }
+
+        $home = getenv('HOME') ?: getenv('USERPROFILE');
+
+        if (!$home || !is_dir($home)) {
+            throw new RuntimeException('Could not locate the home directory. Check HOME or USERPROFILE.');
+        }
+
         $hookName = '.windwalker_completion_' . $shell;
         $hookFile = $home . '/' . $hookName;
         $force = $this->io->getOption('force');
 
         if (!is_file($hookFile) || $force) {
             $this->io->writeln('Write hook file to: ' . $hookFile);
-            file_put_contents($hookFile, $this->hook($shell));
+
+            if (file_put_contents($hookFile, $this->hook($shell)) === false) {
+                throw new RuntimeException('Could not write completion hook: ' . $hookFile);
+            }
         } else {
             $this->io->writeln('File: <info>' . $hookFile . '</info> has exists.');
         }
 
-        $profileFile = match ($shell) {
-            'zsh' => $home . '/.zshrc',
-            'bash' => $this->getBashProfile($home),
-            default => throw new RuntimeException('No support for <info>' . $shell . '</info> now.')
-        };
+        $profiles = $shell === 'bash'
+            ? [$home . '/.bashrc', $this->getBashProfile($home)]
+            : [$home . '/.zshrc'];
 
+        foreach ($profiles as $profileFile) {
+            $this->registerProfile($profileFile, $hookName);
+        }
+
+        $this->io->writeln('Please restart your terminal to refresh.');
+
+        return 0;
+    }
+
+    protected function registerProfile(string $profileFile, string $hookName): void
+    {
         $file = new FileObject($profileFile);
 
         $content = $file->exists() ? $file->read() : str();
@@ -83,10 +106,16 @@ class CompletionCommand implements CommandInterface
         if ($content->contains($hookName)) {
             $this->io->writeln('File: <info>' . $file->getPathname() . '</info> already registered');
 
-            return 0;
+            return;
         }
 
-        $content = $content->append("\nsource ~/$hookName\n");
+        $source = '. "$HOME/' . $hookName . '"';
+
+        if (basename($profileFile) === '.profile') {
+            $source = 'if [ -n "${BASH_VERSION:-}" ]; then ' . $source . '; fi';
+        }
+
+        $content = $content->append("\n$source\n");
         $file->write((string) $content);
 
         $this->io->writeln(
@@ -96,29 +125,33 @@ class CompletionCommand implements CommandInterface
                 $profileFile
             )
         );
-
-        $this->io->writeln("Please restart terminal or type `<info>source $profileFile</info>` to refresh.");
-
-        return 0;
     }
 
     protected function getBashProfile(string $home): string
     {
-        $path = $home . '/.bash_profile';
+        foreach (['.bash_profile', '.bash_login', '.profile'] as $profile) {
+            $path = $home . '/' . $profile;
 
-        if (is_file($path)) {
-            return $path;
+            if (is_file($path)) {
+                return $path;
+            }
         }
 
-        return $home . '/.bashrc';
+        return $home . '/.bash_profile';
     }
 
     protected function hook(string $shell): string
     {
+        $template = file_get_contents(__DIR__ . '/../../../resources/shell/autocomplete/' . $shell);
+
+        if ($template === false) {
+            throw new RuntimeException('Could not read completion template for ' . $shell . '.');
+        }
+
         return str_replace(
             '{name}',
             'windwalker_completion_' . uid(),
-            file_get_contents(__DIR__ . '/../../../resources/shell/autocomplete/' . $shell)
+            str_replace("\r\n", "\n", $template)
         );
     }
 
@@ -138,13 +171,17 @@ class CompletionCommand implements CommandInterface
      */
     protected function getShellType(): string
     {
-        if (!getenv('SHELL')) {
+        $shell = getenv('SHELL');
+
+        if (!$shell) {
             throw new RuntimeException(
                 'Could not read SHELL environment variable. '
                 . 'Please specify your shell type using the --shell-type option.'
             );
         }
 
-        return basename(getenv('SHELL'));
+        $shell = basename(str_replace('\\', '/', $shell));
+
+        return str_ends_with(strtolower($shell), '.exe') ? substr($shell, 0, -4) : $shell;
     }
 }
