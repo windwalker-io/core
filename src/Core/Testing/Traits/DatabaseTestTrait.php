@@ -64,6 +64,8 @@ trait DatabaseTestTrait
 
         static::$db = $db;
         static::$orm = $db->orm();
+
+        static::prepareTablesBeforeClass();
     }
 
     /**

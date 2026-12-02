@@ -38,7 +38,7 @@ trait ServiceAwareTestTrait
      *
      * @throws  \Windwalker\DI\Exception\DefinitionException
      */
-    #[BeforeClass(priority: 100)]
+    #[BeforeClass(priority: 200)]
     public static function prepareAppContext(): void
     {
         $ctx = TestAppRegistry::instance()::prepareTestContext();
