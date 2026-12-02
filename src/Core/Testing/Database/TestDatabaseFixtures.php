@@ -42,13 +42,19 @@ class TestDatabaseFixtures
             $host = $options->host === 'localhost' ? null : $options->host;
             $pdoDsn = $options->dsn ?? ('sqlite:' . ($host ?? $options->file ?? $options->dbname ?? ':memory:'));
 
-            if ($pdoDsn !== 'sqlite::memory:') {
-                throw new \InvalidArgumentException('Resetting SQLite test databases requires an in-memory DSN.');
+            $sqliteFile = $pdoDsn === 'sqlite::memory:' ? null : substr($pdoDsn, strlen('sqlite:'));
+
+            if ($sqliteFile !== null) {
+                static::assertDisposableSqliteFile($sqliteFile);
             }
 
             $db->driver->releaseKeptConnection();
             $db->disconnect();
             $db->getSchemaManager()->cacheReset();
+
+            if ($sqliteFile !== null) {
+                static::deleteSqliteFile($sqliteFile);
+            }
 
             return;
         }
@@ -70,6 +76,27 @@ class TestDatabaseFixtures
         // if the test DSN ever points to a different driver.
         if ($db->getPlatform()->getName() === AbstractPlatform::MYSQL) {
             $db->execute('USE ' . $dbname);
+        }
+    }
+
+    /**
+     * Only SQLite files whose name contains "test" may be deleted, so a developer's real database is never wiped.
+     */
+    protected static function assertDisposableSqliteFile(string $file): void
+    {
+        if (!str_contains(strtolower(pathinfo($file, PATHINFO_FILENAME)), 'test')) {
+            throw new \InvalidArgumentException(
+                "Resetting SQLite file databases requires a file name containing \"test\": $file"
+            );
+        }
+    }
+
+    protected static function deleteSqliteFile(string $file): void
+    {
+        foreach ([$file, $file . '-journal', $file . '-wal', $file . '-shm'] as $path) {
+            if (is_file($path) && !unlink($path)) {
+                throw new \RuntimeException("Unable to delete SQLite test database file: $path");
+            }
         }
     }
 
