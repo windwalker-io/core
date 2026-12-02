@@ -115,8 +115,15 @@ For database integration tests:
 
 - Configure a dedicated disposable test database using the DSN constants
   documented in [`../../../../../phpunit.dist.xml`](../../phpunit.dist.xml)
-  (`WINDWALKER_TEST_DB_DSN_*`) and provide matching database configuration in
-  the test app or standalone test fixture.
+  (`WINDWALKER_TEST_DB_DSN` by default). Pass a complete DSN to
+  `TestDatabaseFixtures` methods such as `resetAndMigrate(dsn: $dsn)`.
+  The caller chooses where to read it, including any environment variable.
+  Check that a custom variable is set before passing its value: `null` selects
+  the provider default. A test class using `DatabaseTestTrait` can override
+  `getDbDsn()` to return a custom DSN, or `null` to skip when it is unavailable.
+  For SQLite, use `pdo_sqlite:dbname=:memory:`. The
+  fixture reset closes the in-memory connection instead of dropping `main`.
+  File-backed SQLite databases are not supported by this reset.
 - Provide `WINDWALKER_MIGRATIONS` and `WINDWALKER_TEMP` when using
   `AbstractTestApp::initializeDatabase()` (inherited by `TestApp`).
 - `TestApp::resetDatabase()` drops and recreates the selected database before

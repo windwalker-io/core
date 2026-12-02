@@ -7,10 +7,13 @@ namespace Windwalker\Core\Testing\Traits;
 use PHPUnit\Framework\Attributes\AfterClass;
 use PHPUnit\Framework\Attributes\Before;
 use PHPUnit\Framework\Attributes\BeforeClass;
+use Windwalker\Core\Attributes\Test\AutoMigrate;
 use Windwalker\Core\Testing\AbstractTestApp;
 use Windwalker\Core\Testing\Database\TestDatabaseFixtures;
+use Windwalker\Core\Testing\Database\TestDatabaseServiceFactory;
 use Windwalker\Database\DatabaseAdapter;
 use Windwalker\ORM\ORM;
+use Windwalker\Utilities\Attributes\AttributesAccessor;
 
 /**
  * Provides a real-DB ORM instance and common helpers for test cases.
@@ -32,41 +35,62 @@ trait DatabaseTestTrait
 
     protected static ORM $orm;
 
+    protected static function getDbDsn(): ?string
+    {
+        return static::retrieve(TestDatabaseServiceFactory::class)->getDefaultDsn()
+            ?? env('WINDWALKER_TEST_DB_DSN');
+    }
+
     /**
      * Resolve the ORM from the test container and call createTables().
      * Runs before the test class's own setUpBeforeClass().
      */
-    #[BeforeClass]
+    #[BeforeClass(100)]
     public static function bootDb(): void
     {
-        if (!env('WINDWALKER_TEST_DB_DSN')) {
-            self::markTestSkipped('WINDWALKER_TEST_DB_DSN is not set.');
+        $dsn = static::getDbDsn();
+
+        if ($dsn === null || trim($dsn) === '') {
+            self::markTestSkipped('No test database DSN is configured.');
         }
 
-        self::retrieve(TestDatabaseFixtures::class)->initialize();
+        TestDatabaseFixtures::initialize($dsn);
 
-        $db = static::retrieve(DatabaseAdapter::class);
+        if (AttributesAccessor::getFirstAttribute(static::class, AutoMigrate::class)) {
+            static::runMigrations($dsn);
+        }
+
+        $db = static::retrieve(TestDatabaseServiceFactory::class)->getByDsn($dsn);
 
         static::$db = $db;
         static::$orm = $db->orm();
-
-        static::prepareTablesBeforeClass();
     }
 
     /**
      * Truncate relevant tables before every test.
      * Runs before the test class's own setUp().
      */
-    #[Before]
+    #[Before(100)]
     public function prepareDatabaseBeforeTest(): void
     {
-        $this->clearTables();
+        $ref = new \ReflectionMethod($this, $this->name());
+
+        if (AttributesAccessor::getFirstAttribute($ref, AutoMigrate::class)) {
+            static::runMigrations(static::getDbDsn());
+        } else {
+            $this->clearTables();
+        }
+
         $this->prepareFixtures();
     }
 
-    #[AfterClass]
+    #[AfterClass(100)]
     public static function releaseDatabase(): void
     {
+        if (!isset(static::$orm)) {
+            return;
+        }
+
         static::$orm->db->getDriver()->releaseKeptConnection();
         static::$orm->db->disconnect();
     }
@@ -92,5 +116,10 @@ trait DatabaseTestTrait
         foreach ($tables as $table) {
             static::$orm->db->getTableManager($table)->truncate();
         }
+    }
+
+    public static function runMigrations(?string $dsn = null): void
+    {
+        TestDatabaseFixtures::migrate($dsn ?? static::getDbDsn());
     }
 }

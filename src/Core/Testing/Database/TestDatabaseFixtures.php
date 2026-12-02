@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Windwalker\Core\Testing\Database;
 
 use Windwalker\Core\Application\PathResolver;
-use Windwalker\Core\Factory\DatabaseServiceFactory;
 use Windwalker\Core\Migration\MigrationService;
 use Windwalker\Core\Seed\SeedService;
 use Windwalker\Core\Testing\TestAppRegistry;
@@ -16,22 +15,43 @@ use Windwalker\DI\Attributes\Service;
 #[Service]
 class TestDatabaseFixtures
 {
-    public static bool $dbInitialized = false;
+    public static array $dbInitialized = [];
 
-    public static function initialize(): void
+    /**
+     * Pass a complete DSN, or omit it to use the provider's default.
+     */
+    public static function initialize(#[\SensitiveParameter] ?string $dsn = null): void
     {
-        if (static::$dbInitialized) {
+        $effectiveDsn = $dsn ?? static::getDatabaseFactory()->getDefaultDsn();
+        $key = $effectiveDsn === null ? TestDatabaseServiceFactory::DEFAULT_NAME : hash('sha256', $effectiveDsn);
+
+        if (static::$dbInitialized[$key] ?? false) {
             return;
         }
 
-        static::$dbInitialized = true;
-
-        static::reset();
+        static::reset($dsn);
+        static::$dbInitialized[$key] = true;
     }
 
-    public static function reset(?string $connection = null): void
+    public static function reset(#[\SensitiveParameter] ?string $dsn = null): void
     {
-        $db = TestAppRegistry::instance()::$ctx->retrieve(DatabaseAdapter::class, tag: $connection);
+        $db = static::getDatabase($dsn);
+        $options = $db->driver->options;
+
+        if ($db->getPlatform()->getName() === AbstractPlatform::SQLITE) {
+            $host = $options->host === 'localhost' ? null : $options->host;
+            $pdoDsn = $options->dsn ?? ('sqlite:' . ($host ?? $options->file ?? $options->dbname ?? ':memory:'));
+
+            if ($pdoDsn !== 'sqlite::memory:') {
+                throw new \InvalidArgumentException('Resetting SQLite test databases requires an in-memory DSN.');
+            }
+
+            $db->driver->releaseKeptConnection();
+            $db->disconnect();
+            $db->getSchemaManager()->cacheReset();
+
+            return;
+        }
 
         $dbname = $db->driver->options->dbname;
 
@@ -53,25 +73,32 @@ class TestDatabaseFixtures
         }
     }
 
-    public static function createMigrationRunner(?string $connection = null): MigrationService
+    protected static function getDatabaseFactory(): TestDatabaseServiceFactory
     {
-        $db = TestAppRegistry::instance()::$ctx->retrieve(DatabaseAdapter::class, tag: $connection);
+        return TestAppRegistry::instance()::$ctx->retrieve(TestDatabaseServiceFactory::class);
+    }
 
+    protected static function getDatabase(#[\SensitiveParameter] ?string $dsn): DatabaseAdapter
+    {
+        return static::getDatabaseFactory()->getByDsn($dsn);
+    }
+
+    public static function createMigrationRunner(#[\SensitiveParameter] ?string $dsn = null): MigrationService
+    {
         return TestAppRegistry::instance()::$ctx->make(
             MigrationService::class,
             [
-                'db' => $db,
+                'db' => static::getDatabase($dsn),
             ],
         );
     }
 
-    public static function migrate(?string $connection = null, string|bool $log = false): int
+    public static function migrate(#[\SensitiveParameter] ?string $dsn = null, string|bool $log = false): int
     {
-        $factory = TestAppRegistry::instance()::$ctx->retrieve(DatabaseServiceFactory::class);
         $pathResolver = TestAppRegistry::instance()::$ctx->retrieve(PathResolver::class);
 
         // Logging
-        $logName = $connection ?? $factory->getDefaultName();
+        $logName = static::getDatabaseFactory()->getDsnName($dsn);
 
         $logFile = null;
 
@@ -84,7 +111,7 @@ class TestDatabaseFixtures
         }
 
         // Do migrate
-        return static::createMigrationRunner($connection)
+        return static::createMigrationRunner($dsn)
             ->migrate(
                 $pathResolver->resolve('@migrations'),
                 null,
@@ -92,29 +119,27 @@ class TestDatabaseFixtures
             );
     }
 
-    public static function createSeedRunner(?string $connection = null): SeedService
+    public static function createSeedRunner(#[\SensitiveParameter] ?string $dsn = null): SeedService
     {
-        $db = TestAppRegistry::instance()::$ctx->retrieve(DatabaseAdapter::class, tag: $connection);
-
         return TestAppRegistry::instance()::$ctx->make(
             SeedService::class,
             [
-                'db' => $db,
+                'db' => static::getDatabase($dsn),
             ],
         );
     }
 
-    public static function seeding(?string $connection = null): int
+    public static function seeding(#[\SensitiveParameter] ?string $dsn = null): int
     {
-        return static::createSeedRunner($connection)
+        return static::createSeedRunner($dsn)
             ->import(
                 TestAppRegistry::instance()::$ctx->retrieve(PathResolver::class)->resolve('@seeders'),
             );
     }
 
-    public static function resetAndMigrate(?string $connection = null, string|bool $log = false): void
+    public static function resetAndMigrate(#[\SensitiveParameter] ?string $dsn = null, string|bool $log = false): void
     {
-        static::reset($connection);
-        static::migrate($connection, $log);
+        static::reset($dsn);
+        static::migrate($dsn, $log);
     }
 }

@@ -56,11 +56,7 @@ trait ServiceFactoryTrait
             throw new \InvalidArgumentException('Empty definition name.');
         }
 
-        $define = $this->config->getDeep($this->getFactoryPath($name));
-
-        $define ??= $this->getDefaultFactory($name);
-
-        return $define !== null;
+        return $this->resolveFactory($name) !== null;
     }
 
     /**
@@ -81,9 +77,7 @@ trait ServiceFactoryTrait
 
         $args = $this->prepareArguments($name, $args);
 
-        $define = $this->config->getDeep($this->getFactoryPath($name));
-
-        $define ??= $this->getDefaultFactory($name, ...$args);
+        $define = $this->resolveFactory($name, ...$args);
 
         if (!$define) {
             throw new \InvalidArgumentException(
@@ -116,6 +110,12 @@ trait ServiceFactoryTrait
         $args['tag'] = $name;
 
         return $args;
+    }
+
+    protected function resolveFactory(string $name, ...$args): mixed
+    {
+        return $this->config->getDeep($this->getFactoryPath($name))
+            ?? $this->getDefaultFactory($name, ...$args);
     }
 
     /**
