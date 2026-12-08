@@ -132,7 +132,7 @@ namespace Windwalker {
 
             return match (true) {
                 $value instanceof Instant => $value,
-                $value instanceof HasInstantInterface => $value->toInstant(),
+                $value instanceof HasInstantInterface => $value->asInstant(),
                 $value instanceof DateTimeInterface => Instant::from($value),
                 is_string($value) => Instant::parse($value),
                 default => throw new \TypeError(sprintf('Cannot convert %s to Instant.', get_debug_type($value))),
@@ -152,7 +152,7 @@ namespace Windwalker {
             }
 
             if ($value instanceof HasInstantInterface) {
-                return $value->toInstant();
+                return $value->asInstant();
             }
 
             if ($value instanceof DateTimeInterface) {

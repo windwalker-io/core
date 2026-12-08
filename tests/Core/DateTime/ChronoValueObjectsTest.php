@@ -52,9 +52,9 @@ class ChronoValueObjectsTest extends TestCase
         ]);
         self::assertSame('2026-02-28 09:05:03', $c->plus('P1M')->format('Y-m-d H:i:s'));
         self::assertSame('2026-03-03', $c->plus('P1M', DateOverflow::Native)->format('Y-m-d'));
-        self::assertSame('2026-01-31T01:05:03.500000Z', $c->toInstant()->toIso());
+        self::assertSame('2026-01-31T01:05:03.500000Z', $c->asInstant()->toIso());
         self::assertSame('2026-01-31', $c->toPlainDate()->toIso());
-        self::assertTrue($c->equals($c->toInstant()));
+        self::assertTrue($c->equals($c->asInstant()));
         self::assertTrue($c->isBefore($c->plus('PT1S')));
     }
 

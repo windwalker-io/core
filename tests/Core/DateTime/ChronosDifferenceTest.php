@@ -201,14 +201,14 @@ class ChronosDifferenceTest extends TestCase
     public function roundRejectsUnsupportedUnitsAndIncrement(): void
     {
         try {
-            Instant::now()->round('day');
+            $rounded = Instant::now()->round('day');
             self::fail('Expected exception');
         } catch (InvalidArgumentException) {
             // expected
         }
 
         $this->expectException(InvalidArgumentException::class);
-        PlainTime::now()->round('minute', 0);
+        $rounded = PlainTime::now()->round('minute', 0);
     }
 
     #[Test]

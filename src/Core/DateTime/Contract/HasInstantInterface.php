@@ -18,5 +18,5 @@ interface HasInstantInterface
 
     public function getEpochSeconds(): int;
 
-    public function toInstant(): Instant;
+    public function asInstant(): Instant;
 }

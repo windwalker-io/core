@@ -199,7 +199,7 @@ class PlainYearMonthDayTest extends TestCase
 
         foreach ([['hours', 7], ['hours', 24], ['minutes', 90], ['minutes', 7], ['days', 2], ['milliseconds', 3]] as [$unit, $inc]) {
             try {
-                $dt->round($unit, $inc);
+                $rounded = $dt->round($unit, $inc);
                 self::fail("$unit $inc");
             } catch (InvalidArgumentException) {
                 self::assertTrue(true);

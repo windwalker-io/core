@@ -677,7 +677,7 @@ class Chronos extends DateTimeImmutable implements
         return $this->setTimezone(is_string($tz) ? new DateTimeZone($tz) : $tz);
     }
 
-    public function toInstant(): Instant
+    public function asInstant(): Instant
     {
         return Instant::from($this);
     }
@@ -706,7 +706,7 @@ class Chronos extends DateTimeImmutable implements
     {
         $other = match (true) {
             $other instanceof DateTimeInterface => $other,
-            $other instanceof HasInstantInterface => $other->toInstant()->toDateTime(),
+            $other instanceof HasInstantInterface => $other->asInstant()->toDateTime(),
             default => throw new \TypeError(
                 sprintf('Cannot compare %s with %s.', static::class, get_debug_type($other))
             ),

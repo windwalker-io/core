@@ -110,7 +110,7 @@ final class Instant implements ChronosInterface, DifferenceInterface, RoundableI
         throw new DateMalformedStringException(sprintf('Invalid instant "%s", expect ISO 8601 with time zone.', $instant));
     }
 
-    public function toInstant(): self
+    public function asInstant(): self
     {
         return $this;
     }
@@ -147,7 +147,7 @@ final class Instant implements ChronosInterface, DifferenceInterface, RoundableI
     {
         return match (true) {
             $other instanceof DateTimeInterface => self::from($other),
-            $other instanceof HasInstantInterface => $other->toInstant(),
+            $other instanceof HasInstantInterface => $other->asInstant(),
             default => throw new \TypeError(
                 sprintf('Cannot compare %s with %s.', self::class, get_debug_type($other))
             ),
