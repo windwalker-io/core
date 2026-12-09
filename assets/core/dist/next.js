@@ -369,7 +369,7 @@ class JsModulizeProcessor {
         for (const result of bladeScripts) {
           let key = result.as;
           const source = result.file.fullpath;
-          if (macroSources[key] !== void 0) {
+          if (macroSources[key] !== void 0 && macroSources[key] !== source) {
             console.warn(
               `\x1B[33m[fusion] Duplicate JS macro "${key}" detected, "${source}" overrides "${macroSources[key]}".\x1B[0m`
             );
