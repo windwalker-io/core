@@ -151,7 +151,7 @@ export class JsModulizeProcessor implements ProcessorInterface {
           let key = result.as;
           const source = result.file.fullpath;
 
-          if (macroSources[key] !== undefined) {
+          if (macroSources[key] !== undefined && macroSources[key] !== source) {
             console.warn(
               `\x1b[33m[fusion] Duplicate JS macro "${key}" detected, ` +
               `"${source}" overrides "${macroSources[key]}".\x1b[0m`

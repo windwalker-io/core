@@ -19,6 +19,11 @@ function blade(name: string, macro: string) {
 blade('a.blade.php', 'dup.macro');
 blade('b.blade.php', 'dup.macro');
 blade('c.blade.php', 'unique.macro');
+// Same macro repeated within one blade file must not warn
+fs.writeFileSync(
+  resolve(root, 'views', 'd.blade.php'),
+  `<script lang="ts" data-macro="same.file">console.log(1);</script>\n<script lang="ts" data-macro="same.file">console.log(1);</script>`
+);
 
 const entry = resolve(root, 'main.ts');
 fs.writeFileSync(entry, `export const modules = defineJsModules();\n`);
