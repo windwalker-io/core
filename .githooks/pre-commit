@@ -9,8 +9,11 @@ cd "$package_root"
 
 files=()
 while IFS= read -r -d '' file; do
-    files+=("$file")
-done < <(git diff --cached --name-only --diff-filter=ACMR -z -- '*.php')
+    case "$file" in
+        *.blade.php|*.edge.php) continue ;;
+        *.php) files+=("$file") ;;
+    esac
+done < <(git diff --cached --name-only --diff-filter=ACMR -z)
 
 [ "${#files[@]}" -eq 0 ] && exit 0
 
