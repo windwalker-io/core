@@ -64,6 +64,7 @@ namespace Windwalker {
     use Brick\Math\RoundingMode;
     use Windwalker\Filter\FilterInterface;
     use Windwalker\Filter\ValidatorInterface;
+    use Windwalker\Http\HeadersBag;
 
     if (!function_exists('Windwalker\ds')) {
         /**
@@ -205,7 +206,7 @@ namespace Windwalker {
     }
 
     if (!function_exists('\Windwalker\response')) {
-        function response(mixed $data = '', int $status = 200, array $headers = []): CoreResponse
+        function response(mixed $data = '', int $status = 200, array|HeadersBag $headers = []): CoreResponse
         {
             if (is_string($data)) {
                 return CoreResponse::fromString($data, $status, $headers);
