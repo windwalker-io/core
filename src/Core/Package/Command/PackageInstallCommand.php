@@ -223,10 +223,6 @@ class PackageInstallCommand implements CommandInterface, CompletionAwareInterfac
                             );
                         }
                     }
-
-                    if ($result->action !== $filCloner::IGNORE && $filCloner->getOutputLevel() === 2) {
-                        $filCloner->printSingleResult($result);
-                    }
                 }
             }
         }
