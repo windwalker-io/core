@@ -23,8 +23,11 @@ use Windwalker\Tests\Core\Application\Stub\TestWebAppFactory;
 
 class JsonApiMiddlewareTest extends TestCase
 {
-    private function createMiddleware(array $config = []): JsonApiMiddleware
-    {
+    private function createMiddleware(
+        array $config = [],
+        ?\Closure $errorHandler = null,
+        ?\Closure $errorLogHandler = null
+    ): JsonApiMiddleware {
         $app = TestWebAppFactory::create($config);
         $ctx = $app->createContext(TestWebAppFactory::request());
         $ctx->getContainer()->share(
@@ -42,7 +45,7 @@ class JsonApiMiddlewareTest extends TestCase
             new ErrorService($ctx->config, $app)
         );
 
-        return new JsonApiMiddleware($ctx);
+        return new JsonApiMiddleware($ctx, $errorHandler, $errorLogHandler);
     }
 
     #[Test]
@@ -172,5 +175,104 @@ class JsonApiMiddlewareTest extends TestCase
 
         self::assertInstanceOf(JsonResponse::class, $result);
         self::assertSame(404, $result->getStatusCode());
+    }
+
+    #[Test]
+    public function apiExceptionContextIsIncludedInNonDebugResponse(): void
+    {
+        $middleware = $this->createMiddleware(['debug' => false]);
+
+        $result = $middleware->run(
+            TestWebAppFactory::request(),
+            static function (): never {
+                throw new ApiException('invalid', 'VALIDATION', 422)
+                    ->setContext(['field' => 'email', 'rule' => 'required'])
+                    ->setDebugContext(['input' => 'secret']);
+            }
+        );
+
+        self::assertInstanceOf(JsonResponse::class, $result);
+        self::assertSame(422, $result->getStatusCode());
+        $body = json_decode((string) $result->getBody(), true);
+        self::assertSame(
+            ['field' => 'email', 'rule' => 'required'],
+            $body['data']['context']
+        );
+        self::assertArrayNotHasKey('debugContext', $body['data']);
+    }
+
+    #[Test]
+    public function apiExceptionContextAndDebugContextAreIncludedInDebugResponse(): void
+    {
+        $middleware = $this->createMiddleware(['debug' => true]);
+
+        $result = $middleware->run(
+            TestWebAppFactory::request(),
+            static function (): never {
+                throw new ApiException('invalid', 'VALIDATION', 422)
+                    ->context(field: 'email', rule: 'required')
+                    ->debugContext(input: 'secret');
+            }
+        );
+
+        self::assertInstanceOf(JsonResponse::class, $result);
+        $body = json_decode((string) $result->getBody(), true);
+        self::assertSame(
+            ['field' => 'email', 'rule' => 'required'],
+            $body['data']['context']
+        );
+        self::assertSame(['input' => 'secret'], $body['data']['debugContext']);
+    }
+
+    #[Test]
+    public function customErrorHandlerCanOverrideJsonBuffer(): void
+    {
+        $receivedException = null;
+        $middleware = $this->createMiddleware(
+            ['debug' => false],
+            static function ($buffer, ApiException $exception) use (&$receivedException) {
+                $receivedException = $exception;
+                $buffer->message = 'custom message';
+                $buffer->data = ['handled' => true];
+                $buffer->code = 'CUSTOM';
+
+                return $buffer;
+            }
+        );
+
+        $result = $middleware->run(
+            TestWebAppFactory::request(),
+            static function (): never {
+                throw new RuntimeException('boom', 500);
+            }
+        );
+
+        self::assertInstanceOf(JsonResponse::class, $result);
+        self::assertInstanceOf(ApiException::class, $receivedException);
+        $body = json_decode((string) $result->getBody(), true);
+        self::assertSame('custom message', $body['message']);
+        self::assertTrue($body['data']['handled']);
+        self::assertSame('CUSTOM', $body['code']);
+    }
+
+    #[Test]
+    public function nullResultFromErrorHandlerKeepsOriginalBuffer(): void
+    {
+        $middleware = $this->createMiddleware(
+            ['debug' => false],
+            static fn() => null
+        );
+
+        $result = $middleware->run(
+            TestWebAppFactory::request(),
+            static function (): never {
+                throw new RuntimeException('boom', 500);
+            }
+        );
+
+        self::assertInstanceOf(JsonResponse::class, $result);
+        $body = json_decode((string) $result->getBody(), true);
+        self::assertFalse($body['success']);
+        self::assertSame('boom', $body['message']);
     }
 }

@@ -16,6 +16,10 @@ class ApiException extends \RuntimeException
 
     protected string $errCode = '';
 
+    protected array $context = [];
+
+    protected array $debugContext = [];
+
     public function __construct(
         string $message = '',
         int|string $code = 0,
@@ -175,5 +179,43 @@ class ApiException extends \RuntimeException
     public function getErrCode(): string|int
     {
         return $this->errCode ?: $this->code;
+    }
+
+    public function getContext(): array
+    {
+        return $this->context;
+    }
+
+    public function setContext(array $context): static
+    {
+        $this->context = $context;
+
+        return $this;
+    }
+
+    public function context(mixed ...$context): static
+    {
+        $this->context = $context;
+
+        return $this;
+    }
+
+    public function getDebugContext(): array
+    {
+        return $this->debugContext;
+    }
+
+    public function setDebugContext(array $debugContext): static
+    {
+        $this->debugContext = $debugContext;
+
+        return $this;
+    }
+
+    public function debugContext(mixed ...$debugContext): static
+    {
+        $this->debugContext = $debugContext;
+
+        return $this;
     }
 }

@@ -9,9 +9,12 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface;
 use Throwable;
+use Windwalker\Core\Application\AppContext;
+use Windwalker\Core\Error\ErrorHandlerInterface;
 use Windwalker\Core\Http\Exception\ApiException;
 use Windwalker\Core\Response\Buffer\JsonBuffer;
 use Windwalker\Core\Service\ErrorService;
+use Windwalker\Core\Service\LoggerService;
 use Windwalker\DI\DICreateTrait;
 use Windwalker\DI\Exception\DefinitionException;
 use Windwalker\Http\Response\JsonResponse;
@@ -26,6 +29,24 @@ use Windwalker\Utilities\Reflection\BacktraceHelper;
 class JsonApiMiddleware extends JsonResponseMiddleware
 {
     use DICreateTrait;
+
+    /**
+     * JsonResponseMiddleware constructor.
+     */
+    public function __construct(
+        AppContext $app,
+        protected LoggerService $loggerService,
+        /**
+         * @var  \Closure(JsonBuffer $buffer, ApiException $exception): ?JsonBuffer
+         */
+        protected ?\Closure $errorHandler = null,
+        /**
+         * @var  \Closure(ApiException $exception): void
+         */
+        protected ?\Closure $errorLogHandler = null
+    ) {
+        parent::__construct($app);
+    }
 
     public function run(ServerRequestInterface $request, Closure $next): mixed
     {
@@ -111,6 +132,12 @@ class JsonApiMiddleware extends JsonResponseMiddleware
             //         // None
             //     }
             // }
+
+            $data['context'] = $apiException->getContext();
+            $data['debugContext'] = $apiException->getDebugContext();
+            $data['loggerContext'] = $this->loggerService->getGlobalContext();
+        } else {
+            $data['context'] = $apiException->getContext();
         }
 
         $message = !$this->app->isDebug() ? $e->getMessage() : sprintf(
@@ -123,6 +150,21 @@ class JsonApiMiddleware extends JsonResponseMiddleware
 
         $buffer = new JsonBuffer($message, $data, false, $apiException->getErrCode());
         $buffer->status = ErrorService::normalizeCode($apiException->getStatusCode());
+
+        $logHandler = $this->getErrorLogHandler();
+        $this->app->call($logHandler, [$apiException, 'exception' => $apiException]);
+
+        if ($this->errorHandler) {
+            $buffer = $this->app->call(
+                $this->errorHandler,
+                [
+                    $buffer,
+                    $apiException,
+                    'buffer' => $buffer,
+                    'exception' => $apiException
+                ]
+            ) ?: $buffer;
+        }
 
         return new JsonResponse($buffer)
             ->withStatus(
@@ -145,5 +187,14 @@ class JsonApiMiddleware extends JsonResponseMiddleware
         $msg = $this->app->service(Session::class)->getFlashBag()->all();
 
         return implode("\n", Arr::collapse($msg));
+    }
+
+    protected function getErrorLogHandler(): Closure
+    {
+        return $this->errorLogHandler ?: function (Throwable $e) {
+            if ($this->app->hasService(ErrorHandlerInterface::class, tag: 'log')) {
+                $this->app->service(ErrorHandlerInterface::class, tag: 'log')->handle($e);
+            }
+        };
     }
 }

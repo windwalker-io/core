@@ -14,8 +14,14 @@ trait ApiErrorCodeTrait
         return ApiException::fromEnum($this, $message, $previous);
     }
 
-    public function throw(?string $message = null, ?\Throwable $previous = null): never
-    {
-        throw $this->exception($message, $previous);
+    public function throw(
+        ?string $message = null,
+        ?\Throwable $previous = null,
+        array $context = [],
+        array $debugContext = []
+    ): never {
+        throw $this->exception($message, $previous)
+            ->setContext($context)
+            ->setDebugContext($debugContext);
     }
 }
