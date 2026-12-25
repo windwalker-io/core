@@ -19,9 +19,15 @@ class NullUserAuthAdapter implements UserAuthAdapterInterface
     }
 
     #[\Override]
-    public function getCurrent(): object
+    public function getCurrent(): ?object
     {
-        return new \stdClass();
+        return null;
+    }
+
+    #[\Override]
+    public function setCurrent(?object $user): static
+    {
+        return $this;
     }
 
     #[\Override]

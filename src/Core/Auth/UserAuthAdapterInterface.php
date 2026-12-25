@@ -10,7 +10,9 @@ interface UserAuthAdapterInterface
 
     public function load(mixed $conditions = null): ?object;
 
-    public function getCurrent(): object;
+    public function getCurrent(): ?object;
+
+    public function setCurrent(?object $user): static;
 
     public function isExists(mixed $conditions): bool;
 
