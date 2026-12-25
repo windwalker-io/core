@@ -23,9 +23,37 @@ class MailBuilder implements \Stringable
 
     protected ?GithubFlavoredMarkdownConverter $markdownRenderer = null;
 
+    protected MailBindings $bindings;
+
     public function __construct(public bool $markdown = false, public bool $inline = false)
     {
-        //
+        $this->bindings = new MailBindings();
+    }
+
+    /**
+     * Bind values to the `:name` variables used in line(), text(), block() and button texts / URLs.
+     *
+     * Values are shared by the whole mail and escaped when the mail is printed, so this can be called before or
+     * after the variables are used, and the last value of a name wins. Unbound variables are kept as is.
+     *
+     * Use `\:name` to print a literal `:name`. A colon right after a letter or digit, like `mailto:foo`, does not
+     * start a variable. Names start with a letter, followed by letters, digits or underscores, and do not end with
+     * an underscore.
+     *
+     * @param  string|array<string, string|\Stringable|int|float|null>  $name
+     * @param  string|\Stringable|int|float|null                        $value
+     *
+     * @return  static
+     */
+    public function bind(string|array $name, string|\Stringable|int|float|null $value = null): static
+    {
+        $values = is_array($name) ? $name : [$name => $value];
+
+        foreach ($values as $key => $item) {
+            $this->bindings->set((string) $key, (string) $item);
+        }
+
+        return $this;
     }
 
     public function preview(string|\Stringable $preview): static
@@ -75,6 +103,7 @@ class MailBuilder implements \Stringable
 
         if ($elements instanceof \Closure) {
             $sub = new static($this->markdown, true);
+            $sub->bindings = $this->bindings;
             $sub = $elements($sub) ?? $sub;
 
             $elements = $sub->blocks;
@@ -180,7 +209,7 @@ class MailBuilder implements \Stringable
 
         $link = h('a', $attrs, $this->tryRenderMarkdown($text));
 
-        $link->setAttribute('href', $url);
+        $link->setAttribute('href', $this->bindings->mark((string) $url, false));
         $link->setAttribute('target', '_blank');
         $link->addClass('btn');
 
@@ -232,7 +261,7 @@ class MailBuilder implements \Stringable
         $text = (string) $text;
         $this->blocks[] = $this->markdown
             ? $this->renderMarkdownHtml($text)
-            : htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            : htmlspecialchars($this->bindings->mark($text, false), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
         return $this;
     }
@@ -243,7 +272,9 @@ class MailBuilder implements \Stringable
             throw new \LogicException('You cannot add block in a line.');
         }
 
-        $this->blocks[] = $this->getMarkdownRenderer()->convert((string) $text);
+        $this->blocks[] = (string) $this->getMarkdownRenderer()->convert(
+            $this->bindings->mark((string) $text, true)
+        );
 
         return $this;
     }
@@ -258,7 +289,7 @@ class MailBuilder implements \Stringable
     protected function tryRenderMarkdown(mixed $text): mixed
     {
         if (!$this->markdown) {
-            return $text;
+            return is_string($text) ? $this->bindings->mark($text, false) : $text;
         }
 
         // Return DOM nodes so rendered Markdown HTML is not escaped again when inserted into elements.
@@ -267,7 +298,7 @@ class MailBuilder implements \Stringable
 
     protected function renderMarkdownHtml(string $text): string
     {
-        $html = (string) $this->getMarkdownRenderer()->convert($text);
+        $html = (string) $this->getMarkdownRenderer()->convert($this->bindings->mark($text, true));
 
         if (preg_match('/^<p>(.*)<\/p>\n?$/sD', $html, $matches)) {
             return $matches[1];
@@ -292,6 +323,9 @@ class MailBuilder implements \Stringable
 
     public function __toString(): string
     {
-        return implode("\n", $this->blocks);
+        return implode(
+            "\n",
+            array_map(fn(mixed $block) => $this->bindings->resolve((string) $block), $this->blocks)
+        );
     }
 }

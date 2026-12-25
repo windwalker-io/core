@@ -366,4 +366,96 @@ class MailBuilderTest extends TestCase
 
         self::assertFalse($builder->markdown);
     }
+
+    #[Test]
+    public function bindEscapesValuesInMarkdownText(): void
+    {
+        $builder = new MailBuilder(markdown: true);
+
+        $builder->line('Hi **:name**, _:name_ `:name`')
+            ->line(fn(MailBuilder $sub) => $sub->text('Sub :name'))
+            ->block("# :name\n\n| A |\n| --- |\n| :name |")
+            ->bind('name', '**x** | <b>"');
+
+        $value = '**x** | &lt;b&gt;&quot;';
+        $html = (string) $builder;
+
+        self::assertStringContainsString(
+            "Hi <strong>$value</strong>, <em>$value</em> <code>$value</code>",
+            $html
+        );
+        self::assertStringContainsString("Sub $value", $html);
+        self::assertStringContainsString("<h1>$value</h1>", $html);
+        self::assertStringContainsString("<td>$value</td>", $html);
+    }
+
+    #[Test]
+    public function bindWorksWithoutMarkdownAndBeforeUse(): void
+    {
+        $builder = new MailBuilder();
+
+        $builder->bind(['name' => '<b>', 'count' => 3])
+            ->line('**:name** \:name \\\\:count')
+            ->line(fn(MailBuilder $sub) => $sub->text(':count')->bind('name', '<i>'));
+
+        self::assertSame("<p>**&lt;i&gt;** :name \\3</p>\n<p>3</p>", (string) $builder);
+    }
+
+    #[Test]
+    public function bindEncodesValuesInUrlsAndAttributes(): void
+    {
+        $builder = new MailBuilder(markdown: true);
+
+        $builder->line('[a](https://a.com/?q=:q&b=1 ":q") [b](:url) [c](mailto::email)')
+            ->button('Go :q', 'https://a.com/:q')
+            ->bind(
+                [
+                    'q' => 'a&b="/ c',
+                    'url' => 'https://b.com/x?y=1&z="2"#h',
+                    'email' => 'foo@b.com?bcc=x',
+                ]
+            );
+
+        $html = (string) $builder;
+
+        self::assertStringContainsString(
+            'href="https://a.com/?q=a%26b%3D%22%2F%20c&amp;b=1" title="a&amp;b=&quot;/ c"',
+            $html
+        );
+        self::assertStringContainsString('href="https://b.com/x?y=1&amp;z=%222%22#h"', $html);
+        self::assertStringContainsString('href="mailto:foo@b.com%3Fbcc%3Dx"', $html);
+        self::assertStringContainsString('href="https://a.com/a%26b%3D%22%2F%20c"', $html);
+        self::assertStringContainsString('Go a&amp;b=&quot;/ c</a>', $html);
+    }
+
+    #[Test]
+    public function bindRemovesUnsafeUrls(): void
+    {
+        $builder = new MailBuilder(markdown: true);
+
+        $builder->line('[a](:url) [b](:scheme\:alert)')
+            ->button('Go', ':url')
+            ->bind(['url' => 'JavaScript:alert(1)', 'scheme' => 'javascript']);
+
+        $html = (string) $builder;
+
+        self::assertStringNotContainsStringIgnoringCase('javascript:', $html);
+        self::assertSame(3, substr_count($html, 'href=""'));
+    }
+
+    #[Test]
+    public function escapedAndUnboundVariablesAreKept(): void
+    {
+        $builder = new MailBuilder(markdown: true);
+
+        $builder->line('\:name `\:name` foo\:name \\\\:name :other 10:30 foo:name <mailto:name@b.com>')
+            ->raw('<i>:name</i>')
+            ->bind('name', ':other');
+
+        self::assertSame(
+            '<p>:name <code>:name</code> foo:name \:other :other 10:30 foo:name '
+            . "<a href=\"mailto:name@b.com\">mailto:name@b.com</a></p>\n<i>:name</i>",
+            (string) $builder
+        );
+    }
 }
