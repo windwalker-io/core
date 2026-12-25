@@ -17,6 +17,7 @@ use Windwalker\Console\IOInterface;
 use Windwalker\Core\Console\ConsoleApplication;
 use Windwalker\Queue\Failer\QueueFailerInterface;
 use Windwalker\Queue\Queue;
+use Windwalker\Utilities\TypeCast;
 
 /**
  * The QueueRestartCommand class.
@@ -197,7 +198,7 @@ class QueueRetryCommand implements CommandInterface
             if (!$dryRun) {
                 $queue = $this->app->retrieve(Queue::class, tag: $connection);
 
-                $queue->pushRaw(json_decode($item['body'], true), $delay, $item['channel']);
+                $queue->pushRaw($item['body'], $delay, $item['channel']);
 
                 $failer->remove($id);
             }
@@ -220,12 +221,17 @@ class QueueRetryCommand implements CommandInterface
     }
 
     /**
-     * @return  array<array>
+     * @param  list<string>  $idArgs
+     *
+     * @return  list<array{id: int|string, channel: string, body: string, connection?: string|null, exception?: string|null, created?: string|null}>
      */
     protected function collect(QueueFailerInterface $failer, array $idArgs): array
     {
         if ($idArgs === []) {
-            return array_map(static fn($item) => (array) $item, iterator_to_array($failer->all(), false));
+            return array_map(
+                static fn(array|object $item): array => TypeCast::toArray($item),
+                iterator_to_array($failer->all(), false)
+            );
         }
 
         $items = [];
@@ -234,22 +240,22 @@ class QueueRetryCommand implements CommandInterface
         foreach ($idArgs as $arg) {
             $arg = (string) $arg;
 
-            // String/UUID ids may contain "-", so an exact id match always wins over a range.
+            if (preg_match('/^(\d+)-(\d+)$/', $arg, $m)) {
+                $ranges[] = [(int) min($m[1], $m[2]), (int) max($m[1], $m[2])];
+                continue;
+            }
+
+            // Non-numeric string/UUID ids may contain "-", so look them up exactly.
             $item = $failer->get($arg);
 
             if ($item !== null) {
                 $items[(string) $item['id']] = $item;
-                continue;
-            }
-
-            if (preg_match('/^(\d+)-(\d+)$/', $arg, $m)) {
-                $ranges[] = [(int) min($m[1], $m[2]), (int) max($m[1], $m[2])];
             }
         }
 
         if ($ranges !== []) {
             foreach ($failer->all() as $item) {
-                $item = (array) $item;
+                $item = TypeCast::toArray($item);
                 $id = $item['id'];
 
                 if (!is_numeric($id)) {
