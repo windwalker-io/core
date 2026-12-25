@@ -19,11 +19,20 @@ class MailBuilder implements \Stringable
 
     public array $blocks = [];
 
+    public ?string $preview = null;
+
     protected ?GithubFlavoredMarkdownConverter $markdownRenderer = null;
 
     public function __construct(public bool $markdown = false, public bool $inline = false)
     {
         //
+    }
+
+    public function preview(string|\Stringable $preview): static
+    {
+        $this->preview = (string) $preview;
+
+        return $this;
     }
 
     public function useMarkdown(bool $enable = true): static

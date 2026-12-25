@@ -229,6 +229,7 @@ class Mailer implements MailerInterface, BuilderMailerInterface, RenderableMaile
             [
                 'content' => (string) $body,
                 'builder' => $body,
+                'preview' => $builder->preview,
             ]
         );
     }

@@ -47,6 +47,15 @@ class MailBuilderTest extends TestCase
     }
 
     #[Test]
+    public function previewSetsPreviewText(): void
+    {
+        $builder = new MailBuilder();
+
+        self::assertSame($builder, $builder->preview('Welcome back'));
+        self::assertSame('Welcome back', $builder->preview);
+    }
+
+    #[Test]
     public function addLineThrowsExceptionIfAlreadyInline(): void
     {
         $builder = new MailBuilder(inline: true);

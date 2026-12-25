@@ -395,6 +395,7 @@ class MailerTest extends TestCase
                 'mail.mail-layout',
                 self::callback(
                     static fn(array $data) => str_contains($data['content'], 'Hello')
+                        && $data['preview'] === 'Welcome back'
                         && $data['builder'] instanceof MailBuilder
                 ),
                 []
@@ -408,6 +409,7 @@ class MailerTest extends TestCase
 
         $result = $mailer->buildBody(
             function (MailBuilder $builder, MailerInterface $mailer) {
+                $builder->preview('Welcome back');
                 $builder->text('Hello');
             }
         );
