@@ -19,6 +19,6 @@ class NullUserAuthAdapterTest extends TestCase
         $this->assertFalse($adapter->isExists(['id' => 1]));
         $this->assertFalse($adapter->can('foo'));
         $this->assertNull($adapter->load(1));
-        $this->assertIsObject($adapter->getCurrent());
+        $this->assertNull($adapter->getCurrent());
     }
 }
