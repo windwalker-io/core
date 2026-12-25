@@ -181,12 +181,20 @@ namespace Windwalker {
          *
          * @param  mixed                           $value
          * @param  \Closure|FilterInterface|array  $rule
+         * @param  bool                            $keepUnspecified
          *
          * @return  mixed
          */
-        function filterWith(mixed $value, \Closure|FilterInterface|array $rule): mixed
-        {
-            return Runtime::getContainer()->get(FilterService::class)->filterWith($value, $rule);
+        function filterWith(
+            mixed $value,
+            \Closure|FilterInterface|array $rule,
+            bool $keepUnspecified = false
+        ): mixed {
+            return Runtime::getContainer()->get(FilterService::class)->filterWith(
+                $value,
+                $rule,
+                $keepUnspecified
+            );
         }
     }
 

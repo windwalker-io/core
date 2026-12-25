@@ -41,7 +41,7 @@ class MigrationServiceTest extends TestCase
         Filesystem::mkdir($this->migrationsDir);
 
         $this->app = new ApplicationTraitStub();
-        $this->instance = new MigrationService($this->app, $this->db);
+        $this->instance = new MigrationService($this->app, static::$db);
     }
 
     #[After]
@@ -116,8 +116,8 @@ class MigrationServiceTest extends TestCase
         $count = $this->instance->migrate($this->migrationsDir, null);
 
         self::assertSame(2, $count);
-        self::assertTrue($this->db->getTableManager('foo')->exists());
-        self::assertTrue($this->db->getTableManager('bar')->exists());
+        self::assertTrue(static::$db->getTableManager('foo')->exists());
+        self::assertTrue(static::$db->getTableManager('bar')->exists());
         self::assertSame(
             ['20240101000001', '20240101000002'],
             $this->instance->getVersions()
@@ -160,8 +160,8 @@ class MigrationServiceTest extends TestCase
 
         $this->instance->migrate($this->migrationsDir, '0');
 
-        self::assertFalse($this->db->getTableManager('foo')->exists());
-        self::assertFalse($this->db->getTableManager('bar')->exists());
+        self::assertFalse(static::$db->getTableManager('foo')->exists());
+        self::assertFalse(static::$db->getTableManager('bar')->exists());
         self::assertSame([], $this->instance->getVersions());
         self::assertSame('0', $this->instance->getCurrentVersion());
     }
@@ -174,7 +174,7 @@ class MigrationServiceTest extends TestCase
         $count = $this->instance->migrate($this->migrationsDir, 'create_foo_table');
 
         self::assertSame(1, $count);
-        self::assertTrue($this->db->getTableManager('foo')->exists());
+        self::assertTrue(static::$db->getTableManager('foo')->exists());
     }
 
     #[Test]
@@ -198,14 +198,14 @@ class MigrationServiceTest extends TestCase
         $count = $this->instance->migrate($this->migrationsDir, null);
 
         self::assertSame(1, $count);
-        self::assertFalse($this->db->getTableManager('foo')->exists());
+        self::assertFalse(static::$db->getTableManager('foo')->exists());
         self::assertSame(['20240101000001'], $this->instance->getVersions());
     }
 
     #[Test]
     public function squashIfNotFreshClearsLogAndSetsIgnoresWhenNotAtVersionZero(): void
     {
-        $this->app->getContainer()->share(DatabaseAdapter::class, $this->db);
+        $this->app->getContainer()->share(DatabaseAdapter::class, static::$db);
 
         $this->writeMigrationFixture('20240101000001_create_foo_table.php', 'foo');
 
@@ -219,7 +219,7 @@ class MigrationServiceTest extends TestCase
     #[Test]
     public function squashIfNotFreshDoesNothingWhenAlreadyFresh(): void
     {
-        $this->app->getContainer()->share(DatabaseAdapter::class, $this->db);
+        $this->app->getContainer()->share(DatabaseAdapter::class, static::$db);
 
         $this->instance->squashIfNotFresh(['20240101000001']);
 

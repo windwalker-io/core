@@ -12,6 +12,7 @@ use RuntimeException;
 use Windwalker\Core\Http\Exception\ApiException;
 use Windwalker\Core\Middleware\JsonApiMiddleware;
 use Windwalker\Core\Service\ErrorService;
+use Windwalker\Core\Service\LoggerService;
 use Windwalker\DI\DIOptions;
 use Windwalker\Http\Response\JsonResponse;
 use Windwalker\Http\Response\RedirectResponse;
@@ -45,7 +46,10 @@ class JsonApiMiddlewareTest extends TestCase
             new ErrorService($ctx->config, $app)
         );
 
-        return new JsonApiMiddleware($ctx, $errorHandler, $errorLogHandler);
+        $loggerService = $this->createStub(LoggerService::class);
+        $loggerService->method('getGlobalContext')->willReturn([]);
+
+        return new JsonApiMiddleware($ctx, $loggerService, $errorHandler, $errorLogHandler);
     }
 
     #[Test]

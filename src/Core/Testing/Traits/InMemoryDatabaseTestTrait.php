@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace Windwalker\Core\Testing\Traits;
 
-use PHPUnit\Framework\Attributes\After;
-use PHPUnit\Framework\Attributes\Before;
-use Windwalker\Database\DatabaseAdapter;
-use Windwalker\Database\DatabaseFactory;
+use Windwalker\Core\Testing\Database\TestDatabaseFixtures;
 
 /**
  * Provides a real, disposable `DatabaseAdapter` backed by SQLite `:memory:`
@@ -26,28 +23,18 @@ use Windwalker\Database\DatabaseFactory;
  */
 trait InMemoryDatabaseTestTrait
 {
-    protected DatabaseAdapter $db;
+    use DatabaseTestTrait;
 
-    #[Before]
-    protected function prepareInMemoryDatabase(): void
+    protected static function getDbDsn(): ?string
     {
-        $this->db = new DatabaseFactory()->create('pdo_sqlite', ['dsn' => 'sqlite::memory:']);
-
-        $this->prepareInMemoryDatabaseSchema($this->db);
+        return 'pdo_sqlite:dbname=:memory:';
     }
 
-    #[After]
-    protected function closeInMemoryDatabase(): void
+    protected function clearTables(): void
     {
-        $this->db->disconnect();
-    }
-
-    /**
-     * Override in the test class to create tables and seed rows.
-     * Runs right after the connection is created, before every test.
-     */
-    protected function prepareInMemoryDatabaseSchema(DatabaseAdapter $db): void
-    {
-        //
+        TestDatabaseFixtures::reset(static::getDbDsn());
+        static::$db->setORM(null);
+        static::$orm = static::$db->orm();
+        static::prepareTablesBeforeClass();
     }
 }

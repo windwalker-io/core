@@ -88,13 +88,17 @@ class FilterService
      *
      * @param  mixed                           $value
      * @param  \Closure|FilterInterface|array  $rule
+     * @param  bool                            $keepUnspecified
      *
      * @return  mixed
      *
      * @throws  \InvalidArgumentException  If a chain item is not a Closure or FilterInterface.
      */
-    public function filterWith(mixed $value, \Closure|FilterInterface|array $rule): mixed
-    {
+    public function filterWith(
+        mixed $value,
+        \Closure|FilterInterface|array $rule,
+        bool $keepUnspecified = false
+    ): mixed {
         if ($this->isCallbackRule($rule)) {
             foreach ($this->toCallbacks($rule) as $callback) {
                 $value = $this->applyFilter($callback, $value);
@@ -107,13 +111,25 @@ class FilterService
             return $value;
         }
 
+        if (array_is_list($value) && !array_is_list($rule)) {
+            $filtered = [];
+
+            foreach ($value as $item) {
+                $filtered[] = $this->filterWith($item, $rule, $keepUnspecified);
+            }
+
+            return $filtered;
+        }
+
+        $filtered = $keepUnspecified ? $value : [];
+
         foreach ($rule as $key => $subRule) {
             if (array_key_exists($key, $value)) {
-                $value[$key] = $this->filterWith($value[$key], $subRule);
+                $filtered[$key] = $this->filterWith($value[$key], $subRule, $keepUnspecified);
             }
         }
 
-        return $value;
+        return $filtered;
     }
 
     /**

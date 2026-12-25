@@ -199,7 +199,80 @@ class FilterServiceTest extends TestCase
         );
 
         self::assertSame(
-            ['foo' => '12', 'tags' => ['A'], 'nested' => ['n' => 5], 'extra' => 'keep'],
+            ['foo' => '12', 'tags' => ['A'], 'nested' => ['n' => 5]],
+            $result
+        );
+    }
+
+    #[Test]
+    public function filterWithCanKeepUnspecifiedNestedFields(): void
+    {
+        $service = $this->createService();
+
+        $result = $service->filterWith(
+            [
+                'foo' => ' 12 ',
+                'extra' => 'keep',
+                'nested' => ['n' => '5', 'extra' => 'keep nested'],
+            ],
+            [
+                'foo' => trim(...),
+                'nested' => ['n' => static fn($v) => (int) $v],
+            ],
+            true
+        );
+
+        self::assertSame(
+            [
+                'foo' => '12',
+                'extra' => 'keep',
+                'nested' => ['n' => 5, 'extra' => 'keep nested'],
+            ],
+            $result
+        );
+    }
+
+    #[Test]
+    public function filterWithAppliesNestedMapToEachArrayItem(): void
+    {
+        $service = $this->createService();
+
+        $result = $service->filterWith(
+            [
+                ['name' => ' foo ', 'extra' => 'remove'],
+                ['name' => ' bar ', 'extra' => 'remove'],
+            ],
+            ['name' => trim(...)]
+        );
+
+        self::assertSame(
+            [
+                ['name' => 'foo'],
+                ['name' => 'bar'],
+            ],
+            $result
+        );
+    }
+
+    #[Test]
+    public function filterWithCanKeepUnspecifiedFieldsInArrayItems(): void
+    {
+        $service = $this->createService();
+
+        $result = $service->filterWith(
+            [
+                ['name' => ' foo ', 'extra' => 'keep'],
+                ['name' => ' bar ', 'extra' => 'keep'],
+            ],
+            ['name' => trim(...)],
+            true
+        );
+
+        self::assertSame(
+            [
+                ['name' => 'foo', 'extra' => 'keep'],
+                ['name' => 'bar', 'extra' => 'keep'],
+            ],
             $result
         );
     }

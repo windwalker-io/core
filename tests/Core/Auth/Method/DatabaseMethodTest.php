@@ -11,7 +11,6 @@ use Symfony\Component\OptionsResolver\Exception\MissingOptionsException;
 use Windwalker\Authentication\AuthResult;
 use Windwalker\Core\Auth\Method\DatabaseMethod;
 use Windwalker\Core\Runtime\Config;
-use Windwalker\Database\DatabaseAdapter;
 use Windwalker\Core\Testing\Traits\InMemoryDatabaseTestTrait;
 
 #[CoversClass(DatabaseMethod::class)]
@@ -19,9 +18,9 @@ class DatabaseMethodTest extends TestCase
 {
     use InMemoryDatabaseTestTrait;
 
-    protected function prepareInMemoryDatabaseSchema(DatabaseAdapter $db): void
+    protected static function prepareTablesBeforeClass(): void
     {
-        $db->execute(
+        static::$db->execute(
             <<<'SQL'
             CREATE TABLE users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -32,7 +31,7 @@ class DatabaseMethodTest extends TestCase
             SQL
         );
 
-        $db->getWriter()->insertOne(
+        static::$db->getWriter()->insertOne(
             'users',
             [
                 'username' => 'foo',
@@ -42,7 +41,7 @@ class DatabaseMethodTest extends TestCase
             'id'
         );
 
-        $db->getWriter()->insertOne(
+        static::$db->getWriter()->insertOne(
             'users',
             [
                 'username' => 'weak',
@@ -56,7 +55,7 @@ class DatabaseMethodTest extends TestCase
     private function createMethod(array $options = []): DatabaseMethod
     {
         return new DatabaseMethod(
-            $this->db,
+            static::$db,
             new Config(),
             array_merge(['table' => 'users'], $options)
         );
@@ -67,7 +66,7 @@ class DatabaseMethodTest extends TestCase
     {
         $this->expectException(MissingOptionsException::class);
 
-        new DatabaseMethod($this->db, new Config());
+        new DatabaseMethod(static::$db, new Config());
     }
 
     #[Test]
@@ -120,7 +119,7 @@ class DatabaseMethodTest extends TestCase
         self::assertSame(AuthResult::SUCCESS, $result->getStatus());
         self::assertSame('foo@example.com', $result->getCredential()['email']);
 
-        $row = $this->db->select('*')->from('users')->where('username', 'foo')->get();
+        $row = static::$db->select('*')->from('users')->where('username', 'foo')->get();
 
         self::assertTrue(password_verify('secret', $row->password));
     }
@@ -130,14 +129,14 @@ class DatabaseMethodTest extends TestCase
     {
         $method = $this->createMethod();
 
-        $before = $this->db->select('*')->from('users')->where('username', 'weak')->get();
+        $before = static::$db->select('*')->from('users')->where('username', 'weak')->get();
         self::assertTrue(password_needs_rehash($before->password, PASSWORD_DEFAULT));
 
         $result = $method->authenticate(['username' => 'weak', 'password' => 'secret']);
 
         self::assertSame(AuthResult::SUCCESS, $result->getStatus());
 
-        $after = $this->db->select('*')->from('users')->where('username', 'weak')->get();
+        $after = static::$db->select('*')->from('users')->where('username', 'weak')->get();
 
         self::assertNotSame($before->password, $after->password);
         self::assertTrue(password_verify('secret', $after->password));
