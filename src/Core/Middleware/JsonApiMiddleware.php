@@ -10,7 +10,6 @@ use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface;
 use Throwable;
 use Windwalker\Core\Application\AppContext;
-use Windwalker\Core\Error\ErrorHandlerInterface;
 use Windwalker\Core\Http\Exception\ApiException;
 use Windwalker\Core\Response\Buffer\JsonBuffer;
 use Windwalker\Core\Service\ErrorService;
@@ -180,11 +179,11 @@ class JsonApiMiddleware extends JsonResponseMiddleware
      */
     protected function getMessage(): string
     {
-        if (!class_exists(Session::class)) {
+        if (!class_exists(Session::class) || !$this->app->hasService(Session::class)) {
             return '';
         }
 
-        $msg = $this->app->service(Session::class)->getFlashBag()->all();
+        $msg = $this->app->retrieve(Session::class)->getFlashBag()->all();
 
         return implode("\n", Arr::collapse($msg));
     }
@@ -192,8 +191,8 @@ class JsonApiMiddleware extends JsonResponseMiddleware
     protected function getErrorLogHandler(): Closure
     {
         return $this->errorLogHandler ?: function (Throwable $e) {
-            if ($this->app->hasService(ErrorHandlerInterface::class, tag: 'log')) {
-                $this->app->service(ErrorHandlerInterface::class, tag: 'log')->handle($e);
+            if ($this->app->hasService(ErrorService::class)) {
+                $this->app->retrieve(ErrorService::class)->logException($e);
             }
         };
     }
