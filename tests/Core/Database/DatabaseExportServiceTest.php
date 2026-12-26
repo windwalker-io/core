@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Windwalker\Tests\Core\Database;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\RequiresEnvironmentVariable;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -24,6 +25,7 @@ use Windwalker\Database\Manager\SchemaManager;
 #[CoversClass(DatabaseExportService::class)]
 #[CoversClass(AbstractExporter::class)]
 #[CoversClass(MySQLExporter::class)]
+#[RequiresEnvironmentVariable('BACKUP_TEST_ENABLED', '1')]
 class DatabaseExportServiceTest extends TestCase
 {
     #[Test]

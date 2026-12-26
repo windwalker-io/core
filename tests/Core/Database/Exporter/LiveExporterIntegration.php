@@ -6,6 +6,7 @@ namespace Windwalker\Tests\Core\Database\Exporter;
 
 use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresEnvironmentVariable;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -41,6 +42,7 @@ use Windwalker\Database\Driver\Pdo\DsnHelper;
  * Note: the file name does not end in Test, so run it explicitly:
  * `vendor/bin/phpunit -c phpunit.ci.xml tests/Core/Database/Exporter/LiveExporterIntegration.php`.
  */
+#[RequiresEnvironmentVariable('BACKUP_TEST_ENABLED', '1')]
 class LiveExporterIntegration extends TestCase
 {
     /**

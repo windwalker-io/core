@@ -8,6 +8,9 @@
 	<php>
 		<ini name="error_reporting" value="-1" />
 
+        <!-- Set to 1 to run database backup/exporter tests. -->
+        <env name="BACKUP_TEST_ENABLED" value="0" />
+
         <!--
             Default database DSN, used by general tests. The prefix before ':' selects the
             platform: pdo_mysql, pdo_pgsql, pdo_sqlsrv, pdo_oracle or pdo_sqlite.

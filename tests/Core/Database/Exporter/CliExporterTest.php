@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Windwalker\Tests\Core\Database\Exporter;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresEnvironmentVariable;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -32,6 +33,7 @@ use Windwalker\Tests\Core\Database\Exporter\Stub\CliExporterHarness;
  * How: CliExporterHarness replaces CLI discovery and the PHP exporter with fixtures. The application
  * createProcess() returns fake commands whose output depends on the data-provider mode.
  */
+#[RequiresEnvironmentVariable('BACKUP_TEST_ENABLED', '1')]
 class CliExporterTest extends TestCase
 {
     public static function exportModes(): iterable

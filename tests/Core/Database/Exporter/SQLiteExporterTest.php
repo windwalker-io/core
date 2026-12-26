@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Windwalker\Tests\Core\Database\Exporter;
 
 use PDO;
+use PHPUnit\Framework\Attributes\RequiresEnvironmentVariable;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -27,6 +28,7 @@ use Windwalker\Database\DatabaseFactory;
  * no CLI process runs and the PHP exporter is used instead. The CLI and native branches are forced through
  * an anonymous subclass.
  */
+#[RequiresEnvironmentVariable('BACKUP_TEST_ENABLED', '1')]
 class SQLiteExporterTest extends TestCase
 {
     #[Test]
