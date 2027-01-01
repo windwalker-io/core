@@ -19,6 +19,7 @@ use Windwalker\Filesystem\Filesystem;
  */
 #[CommandWrapper(
     description: 'Clear cache by folders.',
+    hidden: true,
 )]
 class CacheClearCommand implements CommandInterface, CompletionHandlerInterface
 {
