@@ -39,18 +39,22 @@ php windwalker build:entity Order --props --hooks
 A nullable `bigint` column and a `decimal(12,2)` column become:
 
 ```php
-#[CastNullable(Number::class)]
+#[CastNullable(BcNumberCast::class)]
 public ?Number $points = null {
     set(Number|string|float|int|null $value) => $this->points = \Windwalker\to_bc_number($value);
 }
 
-#[Cast(Number::class)]
+#[Cast(BcNumberCast::class)]
 public Number $amount {
     set(Number|string|float|int|null $value) => $this->amount = \Windwalker\to_bc_number($value)?->round(2, \RoundingMode::HalfAwayFromZero);
 }
 ```
 
 A non-nullable property such as `$amount` does not accept `null`, assigning it throws a `TypeError`.
+
+`Windwalker\Core\ORM\Cast\BcNumberCast` converts database values (including floats) to `Number`, and stores them as
+strings. You can also add it to properties by hand. Do not use `Cast(Number::class)`, it fails on float values and
+`Number` instances.
 
 > This subscriber replaces `BigIntegerEntityMemberSubscriber` and `BigDecimalEntityMemberSubscriber`.
 > Do not register it together with them.
@@ -135,7 +139,7 @@ The `BigDecimal` helpers accept `$scale` (default `4`) and `$roundingMode` (defa
 Behaviors to note:
 
 - An empty string is invalid. (`new Number('')` would silently produce `0`.)
-- `try_` functions also return `null` when the required extension or package is missing.
+- `try_bc_number()` and `try_big_integer()` also return `null` when the required extension or package is missing.
 - `to_bc_number()` does not accept strings in scientific notation such as `'1e5'`, only floats.
 
 ### Migrating from `try_big_integer()` and `try_big_decimal()`

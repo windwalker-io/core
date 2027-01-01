@@ -8,6 +8,7 @@ use BcMath\Number;
 use PhpParser\Node;
 use Windwalker\Core\Generator\Event\BuildEntityHookEvent;
 use Windwalker\Core\Generator\Event\BuildEntityPropertyEvent;
+use Windwalker\Core\ORM\Cast\BcNumberCast;
 use Windwalker\Database\Schema\Ddl\Column;
 use Windwalker\Event\Attributes\EventSubscriber;
 use Windwalker\Event\Attributes\ListenTo;
@@ -53,6 +54,7 @@ class BcNumberEntityMemberSubscriber
         $prop = $event->prop;
 
         $builder->addUse(Number::class);
+        $builder->addUse(BcNumberCast::class);
 
         $typeNode = new Node\Name('Number');
         $prop->type = $nullable ? new Node\NullableType($typeNode) : $typeNode;
@@ -62,13 +64,13 @@ class BcNumberEntityMemberSubscriber
             $builder->addUse(CastNullable::class);
             $attr = $builder->attribute(
                 'CastNullable',
-                new Node\Expr\ClassConstFetch(new Node\Name('Number'), 'class')
+                new Node\Expr\ClassConstFetch(new Node\Name('BcNumberCast'), 'class')
             );
         } else {
             $builder->addUse(Cast::class);
             $attr = $builder->attribute(
                 'Cast',
-                new Node\Expr\ClassConstFetch(new Node\Name('Number'), 'class')
+                new Node\Expr\ClassConstFetch(new Node\Name('BcNumberCast'), 'class')
             );
         }
 
