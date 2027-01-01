@@ -6,22 +6,17 @@ namespace Windwalker\Core\Schedule;
 
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\LockInterface;
-use Symfony\Component\Lock\Store\FlockStore;
-use Windwalker\Core\Application\PathResolver;
 
+/**
+ * Scheduler lock backed by any Symfony LockFactory.
+ */
 class SchedulerLock implements SchedulerLockInterface
 {
-    private LockFactory $factory;
-
-    private string $namespace;
-
-    public function __construct(PathResolver $paths, ?string $namespace = null)
-    {
-        $this->namespace = $namespace ?? hash('sha256', $paths->resolve('@root'));
-        $this->factory = new LockFactory(
-            new FlockStore($paths->resolve('@temp') . DIRECTORY_SEPARATOR . 'scheduler-locks')
-        );
-    }
+    /**
+     * @param  string  $namespace  Must be identical on every host of the same application.
+     *                             Set it if other applications or environments share the store.
+     */
+    public function __construct(private LockFactory $factory, private string $namespace = '') {}
 
     public function createLock(ScheduleEvent $event): LockInterface
     {

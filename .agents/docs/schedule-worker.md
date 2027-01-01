@@ -87,7 +87,7 @@ Handler return values are preserved; acquisition and release errors propagate.
 The lock covers the handler, not the subsequent lifecycle listeners or `catch()`.
 Lock contention skips the task instead of waiting or invoking its `catch()`.
 
-The default `SchedulerLock` uses Symfony `FlockStore` under
+The default `SchedulerFilesystemLock` uses Symfony `FlockStore` under
 `@temp/scheduler-locks`, with an application-root namespace and the schedule name
 as resource identity. All processes must use the same root and lock directory.
 Files must remain in place while workers are running; do not purge this directory.
@@ -97,9 +97,26 @@ This is a local-host default, not a distributed lock.
 As with other synchronous handlers, background work dispatched by the handler
 requires its own job-level protection.
 
-To choose another driver or customize each lock, implement
+To use another Symfony store, bind `SchedulerLock` with your own `LockFactory`
+in the host application's `di.config.php`:
+
+```php
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\Store\RedisStore;
+use Windwalker\Core\Schedule\SchedulerLock;
+use Windwalker\Core\Schedule\SchedulerLockInterface;
+
+'bindings' => [
+    SchedulerLockInterface::class => fn() => new SchedulerLock(
+        new LockFactory(new RedisStore($redis, 3600)),
+        namespace: 'my-app' // Must be identical on every host.
+    ),
+],
+```
+
+To customize each lock, implement
 `SchedulerLockInterface::createLock(ScheduleEvent $event): LockInterface` and
-override its binding in the host application's `di.config.php`:
+override its binding:
 
 ```php
 'bindings' => [
@@ -111,8 +128,10 @@ The implementation owns its Symfony `LockFactory`, store, resource namespace,
 TTL and logger. Return a new, unacquired lock per call; Core manages non-blocking
 acquisition and release. For expiring distributed stores, choose a TTL longer
 than the handler runtime; the synchronous runner does not automatically renew it.
-The default constructor accepts an optional `namespace` to replace its root-path
-namespace.
+The `namespace` of `SchedulerLock` and `SchedulerClaim` defaults to an empty
+string. Set it when other applications or environments share the same store,
+otherwise tasks with the same name block each other. The filesystem classes
+default to a hash of the application root path.
 
 ## Scheduled-minute claims
 
@@ -131,7 +150,7 @@ task, so long handlers cannot change later tasks' claim identity.
 Direct `runEvent()` calls may supply the scheduled time as their second argument;
 otherwise the current Core clock is captured before acquisition.
 
-The default `SchedulerClaim` stores a per-task JSON ledger under
+The default `SchedulerFilesystemClaim` stores a per-task JSON ledger under
 `@temp/scheduler-claims`, protected by a short blocking Flock guard and updated
 via atomic file replacement. Expired entries are pruned on the next successful
 claim. Retention defaults to 24 hours from acquisition, measured independently
@@ -144,18 +163,25 @@ Both defaults are single-host. Replacing **only** `SchedulerLockInterface`
 with Redis/database locks does not provide cross-host minute deduplication:
 replace `SchedulerClaimInterface` with a shared atomic store too.
 
+`SchedulerClaim` accepts your own `LockFactory`. It acquires a lock per minute
+with `retention` as TTL and never releases it. The store must therefore expire
+by TTL and survive the Lock object, such as `RedisStore` or `PdoStore`. Do not
+use `FlockStore`, `SemaphoreStore` or connection-bound stores (`MysqlStore`,
+`PostgreSqlStore`, `ZookeeperStore`); they cannot retain claims.
+
 ```php
 'bindings' => [
-    \Windwalker\Core\Schedule\SchedulerLockInterface::class => \App\Schedule\CustomSchedulerLock::class,
-    \Windwalker\Core\Schedule\SchedulerClaimInterface::class => \App\Schedule\CustomSchedulerClaim::class,
+    SchedulerClaimInterface::class => fn() => new SchedulerClaim(
+        new LockFactory(new RedisStore($redis)),
+        namespace: 'my-app' // Must be identical on every host.
+    ),
 ],
 ```
 
-A Redis implementation can use `SET key value NX EX retention`; a database
-implementation can INSERT a row with a unique constraint on namespace, task
-and minute. Return `false` only for a duplicate claim, and throw on backend
-errors. All hosts must use identical application/task identities and a common
-store, regardless of deployment paths. Keep host clocks synchronized.
+Custom implementations must return `false` only for a duplicate claim, and
+throw on backend errors. All hosts must use identical application/task
+identities and a common store, regardless of deployment paths. Keep host clocks
+synchronized.
 Retention must cover the supported delay/retry window; after expiration,
 an old minute can be claimed again.
 

@@ -19,9 +19,9 @@ use Windwalker\Core\Package\PackageRegistry;
 use Windwalker\Core\Profiler\ProfilerFactory;
 use Windwalker\Core\Runtime\Config;
 use Windwalker\Core\Schedule\ScheduleService;
-use Windwalker\Core\Schedule\SchedulerClaim;
+use Windwalker\Core\Schedule\SchedulerFilesystemClaim;
 use Windwalker\Core\Schedule\SchedulerClaimInterface;
-use Windwalker\Core\Schedule\SchedulerLock;
+use Windwalker\Core\Schedule\SchedulerFilesystemLock;
 use Windwalker\Core\Schedule\SchedulerLockInterface;
 use Windwalker\Core\Service\FilterService;
 use Windwalker\Core\Task\CacheTaskResultTransport;
@@ -133,10 +133,10 @@ class AppProvider implements ServiceProviderInterface
         );
         $container->prepareSharedObject(TaskRunner::class, options: $options);
         $container->prepareSharedObject(ScheduleService::class, options: $options);
-        $container->prepareSharedObject(SchedulerLock::class, options: $options);
-        $container->alias(SchedulerLockInterface::class, SchedulerLock::class);
-        $container->prepareSharedObject(SchedulerClaim::class, options: $options);
-        $container->alias(SchedulerClaimInterface::class, SchedulerClaim::class);
+        $container->prepareSharedObject(SchedulerFilesystemLock::class, options: $options);
+        $container->alias(SchedulerLockInterface::class, SchedulerFilesystemLock::class);
+        $container->prepareSharedObject(SchedulerFilesystemClaim::class, options: $options);
+        $container->alias(SchedulerClaimInterface::class, SchedulerFilesystemClaim::class);
     }
 
     protected function prepareCliWeb(Container $container): void

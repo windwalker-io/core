@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\Store\FlockStore;
+use Symfony\Component\Lock\Store\InMemoryStore;
 use Symfony\Component\Process\Process;
 use Windwalker\Core\Application\PathResolver;
 use Windwalker\Core\Application\ApplicationInterface;
@@ -18,13 +19,15 @@ use Windwalker\Core\Application\AppType;
 use Windwalker\Core\Provider\AppProvider;
 use Windwalker\Core\Runtime\Config;
 use Windwalker\Core\Schedule\ScheduleEvent;
+use Windwalker\Core\Schedule\SchedulerFilesystemLock;
 use Windwalker\Core\Schedule\SchedulerLock;
 use Windwalker\Core\Schedule\SchedulerLockInterface;
 use Windwalker\DI\Container;
 use Windwalker\Filesystem\Filesystem;
 
+#[CoversClass(SchedulerFilesystemLock::class)]
 #[CoversClass(SchedulerLock::class)]
-class SchedulerLockTest extends TestCase
+class SchedulerFilesystemLockTest extends TestCase
 {
     private string $directory;
 
@@ -42,7 +45,7 @@ class SchedulerLockTest extends TestCase
         Filesystem::delete($this->directory);
     }
 
-    private function createFactory(string $root = 'app'): SchedulerLock
+    private function createFactory(string $root = 'app'): SchedulerFilesystemLock
     {
         $paths = $this->createStub(PathResolver::class);
         $paths->method('resolve')->willReturnMap([
@@ -50,7 +53,22 @@ class SchedulerLockTest extends TestCase
             ['@temp', $this->directory],
         ]);
 
-        return new SchedulerLock($paths);
+        return new SchedulerFilesystemLock($paths);
+    }
+
+    #[Test]
+    public function injectedLockFactoryIsSharedAcrossHostsWithTheSameNamespace(): void
+    {
+        $factory = new LockFactory(new InMemoryStore());
+        $event = new ScheduleEvent('task');
+        $first = new SchedulerLock($factory, 'app')->createLock($event);
+        $second = new SchedulerLock($factory, 'app')->createLock($event);
+
+        self::assertTrue($first->acquire());
+        self::assertFalse($second->acquire());
+        $first->release();
+        self::assertTrue($second->acquire());
+        $second->release();
     }
 
     #[Test]

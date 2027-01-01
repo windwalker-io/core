@@ -11,6 +11,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\Store\PdoStore;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -24,9 +26,10 @@ use Windwalker\Core\Provider\AppProvider;
 use Windwalker\Core\Runtime\Config;
 use Windwalker\Core\Schedule\ScheduleEvent;
 use Windwalker\Core\Schedule\SchedulerClaim;
+use Windwalker\Core\Schedule\SchedulerFilesystemClaim;
 use Windwalker\Core\Schedule\SchedulerClaimInterface;
 use Windwalker\Core\Schedule\ScheduleService;
-use Windwalker\Core\Schedule\SchedulerLock;
+use Windwalker\Core\Schedule\SchedulerFilesystemLock;
 use Windwalker\Core\Schedule\Exception\ScheduleSkippedException;
 use Windwalker\Core\Schedule\ScheduleSkipReason;
 use Windwalker\Core\Schedule\Schedule;
@@ -38,8 +41,9 @@ use Windwalker\Tests\Core\Schedule\Stub\SchedulerRunnerStub;
 use Windwalker\DI\Container;
 use Windwalker\Filesystem\Filesystem;
 
+#[CoversClass(SchedulerFilesystemClaim::class)]
 #[CoversClass(SchedulerClaim::class)]
-class SchedulerClaimTest extends TestCase
+class SchedulerFilesystemClaimTest extends TestCase
 {
     private string $directory;
 
@@ -57,7 +61,7 @@ class SchedulerClaimTest extends TestCase
         Filesystem::delete($this->directory);
     }
 
-    private function createClaim(?MockClock $clock = null, string $namespace = 'app'): SchedulerClaim
+    private function createClaim(?MockClock $clock = null, string $namespace = 'app'): SchedulerFilesystemClaim
     {
         $paths = $this->createStub(PathResolver::class);
         $paths->method('resolve')->willReturnMap([
@@ -65,11 +69,27 @@ class SchedulerClaimTest extends TestCase
             ['@temp', $this->directory],
         ]);
 
-        return new SchedulerClaim(
+        return new SchedulerFilesystemClaim(
             $paths,
             namespace: $namespace,
             clock: $clock ?? new MockClock('2026-11-04T00:00:00Z')
         );
+    }
+
+    #[Test]
+    public function lockFactoryClaimPersistsAfterTheLockObjectIsGone(): void
+    {
+        $file = $this->directory . DIRECTORY_SEPARATOR . 'claims.sqlite';
+        $create = static fn() => new SchedulerClaim(
+            new LockFactory(new PdoStore('sqlite:' . $file)),
+            'app'
+        );
+        $event = new ScheduleEvent('task');
+        $time = new DateTimeImmutable('2026-11-04T06:08:00Z');
+
+        self::assertTrue($create()->claim($event, $time));
+        self::assertFalse($create()->claim($event, $time->modify('+59 seconds')));
+        self::assertTrue($create()->claim($event, $time->modify('+60 seconds')));
     }
 
     #[Test]
@@ -144,7 +164,7 @@ class SchedulerClaimTest extends TestCase
         $code = sprintf(
             'require_once %s;'
             . '$paths = new \Windwalker\Core\Application\PathResolver(new \Windwalker\Core\Runtime\Config(%s));'
-            . '$claim = new \Windwalker\Core\Schedule\SchedulerClaim($paths);'
+            . '$claim = new \Windwalker\Core\Schedule\SchedulerFilesystemClaim($paths);'
             . 'echo $claim->claim(new \Windwalker\Core\Schedule\ScheduleEvent("task"),'
             . 'new \DateTimeImmutable("2026-11-04T06:08:00Z")) ? "won" : "lost";',
             var_export($hostAutoload, true),
@@ -184,7 +204,7 @@ class SchedulerClaimTest extends TestCase
         $app->expects($this->once())->method('call')->willThrowException($failure);
         $event = new ScheduleEvent('failed', handler: static fn() => null);
         $time = new DateTimeImmutable('2026-11-04T06:08:00Z');
-        $service = new ScheduleService($app, new SchedulerLock($paths), new SchedulerClaim($paths));
+        $service = new ScheduleService($app, new SchedulerFilesystemLock($paths), new SchedulerFilesystemClaim($paths));
 
         try {
             $service->runEvent($event, $time);
@@ -193,7 +213,11 @@ class SchedulerClaimTest extends TestCase
             self::assertSame($failure, $e);
         }
 
-        $otherService = new ScheduleService($app, new SchedulerLock($paths), new SchedulerClaim($paths));
+        $otherService = new ScheduleService(
+            $app,
+            new SchedulerFilesystemLock($paths),
+            new SchedulerFilesystemClaim($paths)
+        );
 
         try {
             $otherService->runEvent($event, $time);
@@ -209,7 +233,7 @@ class SchedulerClaimTest extends TestCase
         $paths = new PathResolver(new Config(['@root' => 'app', '@temp' => $this->directory]));
 
         $this->expectException(\InvalidArgumentException::class);
-        new SchedulerClaim($paths, retention: 0);
+        new SchedulerFilesystemClaim($paths, retention: 0);
     }
 
     #[Test]
@@ -230,7 +254,7 @@ class SchedulerClaimTest extends TestCase
         $app->method('getEventDispatcher')->willReturn($dispatcher);
         $app->method('make')->willReturnMap([[Schedule::class, $schedule]]);
         $app->method('call')->willReturnCallback(static fn($handler) => $handler());
-        $service = new ScheduleService($app, new SchedulerLock($paths), new SchedulerClaim($paths));
+        $service = new ScheduleService($app, new SchedulerFilesystemLock($paths), new SchedulerFilesystemClaim($paths));
 
         $worker = new ScheduleWorkerCommand(new SchedulerRunnerStub($app, $service), $app);
         $definition = new Command('schedule:worker');
