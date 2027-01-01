@@ -63,6 +63,7 @@ without asking again.
 Check your deployment scripts before you change the gate:
 
 - `--force` does not skip the passcode. Scripts using `mig:go -f` need `--passcode` under `passcode`.
+- Unicorn's `mig:from` refuses to run under `passcode`, because it resets the database in a sub process.
 - In non-interactive mode (`--no-interaction`), `ask` requires `--force`, and `passcode` requires `--passcode`.
 
 ### Limitations
