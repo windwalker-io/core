@@ -452,6 +452,21 @@ namespace Windwalker {
                 throw new \ValueError('Cannot convert an empty value to BcMath\Number.');
             }
 
+            // Number does not accept the scientific notation of floats, expand it.
+            if (is_float($value) && preg_match('/^(-?)(\d)\.(\d+)E([+-]\d+)$/', $string, $matches)) {
+                [, $sign, $integer, $fraction, $exponent] = (array) $matches;
+                $digits = $integer . $fraction;
+                $point = 1 + (int) $exponent;
+
+                if ($point <= 0) {
+                    $digits = str_repeat('0', 1 - $point) . $digits;
+                    $point = 1;
+                }
+
+                $digits = str_pad($digits, $point, '0');
+                $string = $sign . rtrim(substr($digits, 0, $point) . '.' . substr($digits, $point), '.');
+            }
+
             return new Number($string);
         }
     }

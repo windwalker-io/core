@@ -15,17 +15,36 @@ use Windwalker\ORM\Attributes\Cast;
 use Windwalker\ORM\Attributes\CastNullable;
 
 /**
- * Generates BcMath\Number properties for `bigint` columns when building entities.
+ * Generates BcMath\Number properties for `bigint` and `decimal` columns when building entities.
  *
- * This is an alternative to BigIntegerEntityMemberSubscriber, register only one of them.
+ * This is an alternative to BigIntegerEntityMemberSubscriber and BigDecimalEntityMemberSubscriber,
+ * do not register them together.
  */
 #[EventSubscriber]
 class BcNumberEntityMemberSubscriber
 {
+    /**
+     * @param  int             $defaultScale         Scale used when the DB column does not report one.
+     * @param  \RoundingMode   $defaultRoundingMode  Rounding mode passed to Number::round() for decimal columns.
+     * @param  array|\Closure  $supports             Supported column data types,
+     *                                               or a `fn(Column $column): bool` callback.
+     */
+    public function __construct(
+        private int $defaultScale = 4,
+        private \RoundingMode $defaultRoundingMode = \RoundingMode::HalfAwayFromZero,
+        private array|\Closure $supports = ['bigint', 'decimal'],
+    ) {
+        if (!extension_loaded('bcmath')) {
+            throw new \RuntimeException(
+                'Please enable `ext-bcmath` to use BcNumberEntityMemberSubscriber.'
+            );
+        }
+    }
+
     #[ListenTo(BuildEntityPropertyEvent::class)]
     public function buildProperty(BuildEntityPropertyEvent $event): void
     {
-        if (!self::isBigIntColumn($event->column)) {
+        if (!$this->isNumberColumn($event->column)) {
             return;
         }
 
@@ -60,7 +79,7 @@ class BcNumberEntityMemberSubscriber
     #[ListenTo(BuildEntityHookEvent::class)]
     public function buildSetHook(BuildEntityHookEvent $event): void
     {
-        if (!$event->isSet || $event->hook || !self::isBigIntColumn($event->column)) {
+        if (!$event->isSet || $event->hook || !$this->isNumberColumn($event->column)) {
             return;
         }
 
@@ -83,6 +102,24 @@ class BcNumberEntityMemberSubscriber
             [new Node\Arg($value)]
         );
 
+        if ($event->column->getDataType() === 'decimal') {
+            $convert = new Node\Expr\NullsafeMethodCall(
+                $convert,
+                'round',
+                [
+                    new Node\Arg(
+                        new Node\Scalar\LNumber($event->column->getNumericScale() ?? $this->defaultScale)
+                    ),
+                    new Node\Arg(
+                        new Node\Expr\ClassConstFetch(
+                            new Node\Name\FullyQualified(\RoundingMode::class),
+                            $this->defaultRoundingMode->name
+                        )
+                    ),
+                ]
+            );
+        }
+
         $assign = new Node\Expr\Assign(
             new Node\Expr\PropertyFetch(new Node\Expr\Variable('this'), $event->propName),
             $convert
@@ -91,23 +128,16 @@ class BcNumberEntityMemberSubscriber
         $event->hook = $builder->createHookNode(new Node\UnionType($types), $assign);
     }
 
-    private static function isBigIntColumn(?Column $column): bool
+    private function isNumberColumn(?Column $column): bool
     {
-        if ($column === null || $column->getDataType() !== 'bigint') {
+        if ($column === null) {
             return false;
         }
 
-        self::requireBcmath();
-
-        return true;
-    }
-
-    private static function requireBcmath(): void
-    {
-        if (!class_exists(Number::class)) {
-            throw new \RuntimeException(
-                'Please enable `ext-bcmath` to support BcMath\Number columns.'
-            );
+        if ($this->supports instanceof \Closure) {
+            return (bool) ($this->supports)($column);
         }
+
+        return in_array($column->getDataType(), $this->supports, true);
     }
 }
