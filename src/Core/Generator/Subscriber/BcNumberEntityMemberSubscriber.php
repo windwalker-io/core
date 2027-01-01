@@ -12,8 +12,6 @@ use Windwalker\Core\ORM\Cast\BcNumberCast;
 use Windwalker\Database\Schema\Ddl\Column;
 use Windwalker\Event\Attributes\EventSubscriber;
 use Windwalker\Event\Attributes\ListenTo;
-use Windwalker\ORM\Attributes\Cast;
-use Windwalker\ORM\Attributes\CastNullable;
 
 /**
  * Generates BcMath\Number properties for `bigint` and `decimal` columns when building entities.
@@ -60,17 +58,12 @@ class BcNumberEntityMemberSubscriber
         $prop->type = $nullable ? new Node\NullableType($typeNode) : $typeNode;
         $prop->props[0]->default = $nullable ? new Node\Expr\ConstFetch(new Node\Name('null')) : null;
 
+        $attr = $builder->attribute('BcNumberCast');
+
         if ($nullable) {
-            $builder->addUse(CastNullable::class);
-            $attr = $builder->attribute(
-                'CastNullable',
-                new Node\Expr\ClassConstFetch(new Node\Name('BcNumberCast'), 'class')
-            );
-        } else {
-            $builder->addUse(Cast::class);
-            $attr = $builder->attribute(
-                'Cast',
-                new Node\Expr\ClassConstFetch(new Node\Name('BcNumberCast'), 'class')
+            $attr->args[] = new Node\Arg(
+                new Node\Expr\ConstFetch(new Node\Name('true')),
+                name: new Node\Identifier('nullable')
             );
         }
 

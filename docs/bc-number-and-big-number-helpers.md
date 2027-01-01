@@ -39,12 +39,12 @@ php windwalker build:entity Order --props --hooks
 A nullable `bigint` column and a `decimal(12,2)` column become:
 
 ```php
-#[CastNullable(BcNumberCast::class)]
+#[BcNumberCast(nullable: true)]
 public ?Number $points = null {
     set(Number|string|float|int|null $value) => $this->points = \Windwalker\to_bc_number($value);
 }
 
-#[Cast(BcNumberCast::class)]
+#[BcNumberCast]
 public Number $amount {
     set(Number|string|float|int|null $value) => $this->amount = \Windwalker\to_bc_number($value)?->round(2, \RoundingMode::HalfAwayFromZero);
 }
@@ -53,8 +53,17 @@ public Number $amount {
 A non-nullable property such as `$amount` does not accept `null`, assigning it throws a `TypeError`.
 
 `Windwalker\Core\ORM\Cast\BcNumberCast` converts database values (including floats) to `Number`, and stores them as
-strings. You can also add it to properties by hand. Do not use `Cast(Number::class)`, it fails on float values and
-`Number` instances.
+strings. You can also add it to properties by hand, with `nullable: true` to turn empty strings into `null`.
+Do not use `Cast(Number::class)`, it fails on float values and `Number` instances.
+
+Windwalker Core registers this attribute for its database connections. If you create an ORM instance yourself,
+register it first, otherwise the attribute is silently ignored:
+
+```php
+use Windwalker\Attributes\AttributeType;
+
+$orm->getAttributesResolver()->registerAttribute(BcNumberCast::class, AttributeType::PROPERTIES);
+```
 
 > This subscriber replaces `BigIntegerEntityMemberSubscriber` and `BigDecimalEntityMemberSubscriber`.
 > Do not register it together with them.

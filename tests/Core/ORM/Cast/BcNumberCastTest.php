@@ -8,6 +8,7 @@ use BcMath\Number;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Windwalker\Attributes\AttributeType;
 use Windwalker\Core\ORM\Cast\BcNumberCast;
 use Windwalker\Database\DatabaseFactory;
 use Windwalker\ORM\Attributes\CastNullable;
@@ -39,6 +40,30 @@ class BcNumberCastTest extends TestCase
         self::assertEquals(4.25, $db->prepare('SELECT amount FROM bc_numbers')->result());
         self::assertNull($orm->hydrateEntity(['id' => 1, 'amount' => null], new BcNumberCastStub())->amount);
     }
+
+    #[Test]
+    public function registeredAttributeCastsPropertyAndEmptyStringToNull(): void
+    {
+        $db = new DatabaseFactory()->create('pdo_sqlite', ['database' => ':memory:']);
+        $orm = $db->orm();
+        $orm->getAttributesResolver()->registerAttribute(BcNumberCast::class, AttributeType::PROPERTIES);
+
+        $entity = $orm->hydrateEntity(['id' => 1, 'amount' => 3.5], new BcNumberAttributeStub());
+
+        self::assertSame('3.5', (string) $entity->amount);
+        self::assertSame('3.5', $orm->extractEntity($entity)['amount']);
+        self::assertNull($orm->hydrateEntity(['id' => 1, 'amount' => ''], new BcNumberAttributeStub())->amount);
+    }
+}
+
+#[Table('bc_numbers')]
+class BcNumberAttributeStub
+{
+    #[Column('id'), PK]
+    public ?int $id = null;
+
+    #[Column('amount'), BcNumberCast(nullable: true)]
+    public ?Number $amount = null;
 }
 
 #[Table('bc_numbers')]

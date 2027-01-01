@@ -8,6 +8,7 @@ use Windwalker\Attributes\AttributeType;
 use Windwalker\Core\DateTime\ServerTimeCast;
 use Windwalker\Core\DI\ServiceFactoryInterface;
 use Windwalker\Core\DI\ServiceFactoryTrait;
+use Windwalker\Core\ORM\Cast\BcNumberCast;
 use Windwalker\Database\DatabaseAdapter;
 use Windwalker\Database\DatabaseFactory;
 use Windwalker\Database\Driver\DriverOptions;
@@ -49,6 +50,7 @@ class DatabaseServiceFactory implements ServiceFactoryInterface
 
         $resolver = $orm->getAttributesResolver();
         $resolver->registerAttribute(ServerTimeCast::class, AttributeType::PROPERTIES);
+        $resolver->registerAttribute(BcNumberCast::class, AttributeType::PROPERTIES);
 
         $attributes = (array) $this->config->getDeep('attributes');
 

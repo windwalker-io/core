@@ -37,7 +37,8 @@ class BcNumberEntityMemberSubscriberTest extends TestCase
         );
 
         self::assertSame('Number', $prop->type->type->toString());
-        self::assertSame('CastNullable', $prop->attrGroups[0]->attrs[0]->name->toString());
+        self::assertSame('BcNumberCast', $prop->attrGroups[0]->attrs[0]->name->toString());
+        self::assertSame('nullable', $prop->attrGroups[0]->attrs[0]->args[0]->name->toString());
         self::assertSame(Number::class, $prop->getAttribute('fullType'));
     }
 
