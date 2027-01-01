@@ -7,15 +7,18 @@ namespace Windwalker\Core\Migration\Command;
 use DomainException;
 use Exception;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Helper\Helper;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Question\ConfirmationQuestion;
+use Symfony\Component\Console\Question\Question;
 use Windwalker\Console\CommandInterface;
 use Windwalker\Console\IOInterface;
 use Windwalker\Core\Application\ApplicationInterface;
 use Windwalker\Core\Database\Command\CommandDatabaseTrait;
 use Windwalker\Core\Database\DatabaseExportService;
 use Windwalker\Core\Manager\DatabaseManager;
+use Windwalker\Core\Migration\MigrationGate;
 use Windwalker\Database\DatabaseAdapter;
 use Windwalker\DI\Attributes\Inject;
 use Windwalker\Environment\Environment;
@@ -64,6 +67,13 @@ abstract class AbstractMigrationCommand implements CommandInterface
             'f',
             InputOption::VALUE_NONE,
             'Force run and no confirm.'
+        );
+
+        $command->addOption(
+            'passcode',
+            null,
+            InputOption::VALUE_REQUIRED,
+            'The passcode to run if DB_MIGRATION_GATE is "passcode".'
         );
     }
 
@@ -238,13 +248,43 @@ abstract class AbstractMigrationCommand implements CommandInterface
     }
 
     /**
-     * Check APP_ENV is dev or stop.
+     * Check the `DB_MIGRATION_GATE` policy to decide whether this command can run.
+     *
+     * - `allow`: Run without confirm.
+     * - `ask` (default): Confirm by user, or use `--force`.
+     * - `passcode`: User must type the passcode, or provide it by `--passcode`.
+     * - `deny`: Never run.
      *
      * @param  IOInterface  $io
      *
      * @return  bool
      */
     protected function confirm(IOInterface $io): bool
+    {
+        $value = strtolower(trim((string) env('DB_MIGRATION_GATE'))) ?: MigrationGate::ASK->value;
+        $gate = MigrationGate::tryFrom($value);
+
+        if ($gate === null) {
+            $io->errorStyle()->error(
+                sprintf(
+                    'Invalid DB_MIGRATION_GATE value: "%s", allows: %s.',
+                    $value,
+                    implode(', ', array_column(MigrationGate::cases(), 'value'))
+                )
+            );
+
+            return false;
+        }
+
+        return match ($gate) {
+            MigrationGate::ALLOW => true,
+            MigrationGate::ASK => $this->confirmByAsking($io),
+            MigrationGate::PASSCODE => $this->confirmByPasscode($io),
+            MigrationGate::DENY => $this->denyExecution($io),
+        };
+    }
+
+    protected function confirmByAsking(IOInterface $io): bool
     {
         if ($io->getOption('force')) {
             return true;
@@ -262,6 +302,38 @@ abstract class AbstractMigrationCommand implements CommandInterface
         }
 
         return $confirm;
+    }
+
+    protected function confirmByPasscode(IOInterface $io): bool
+    {
+        $passcode = trim((string) env('DB_MIGRATION_PASSCODE')) ?: $this->app->getAppName();
+        $input = $io->getOption('passcode');
+
+        if ($input === null) {
+            $input = $io->ask(
+                new Question(
+                    sprintf(
+                        'Please type <info>%s</info> to run migration/seeding: ',
+                        OutputFormatter::escape($passcode)
+                    )
+                )
+            );
+        }
+
+        if (trim((string) $input) !== $passcode) {
+            $io->writeln('Passcode not match, canceled.');
+
+            return false;
+        }
+
+        return true;
+    }
+
+    protected function denyExecution(IOInterface $io): bool
+    {
+        $io->errorStyle()->error('Migration/seeding is denied by DB_MIGRATION_GATE.');
+
+        return false;
     }
 
     /**
