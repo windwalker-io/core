@@ -9,7 +9,7 @@ use Windwalker\Query\Clause\Clause;
 use Windwalker\Query\Clause\ClausePosition;
 use Windwalker\Query\Data\CursorPaginate;
 use Windwalker\Query\Query;
-use Windwalker\Utilities\Symbol\Undefined;
+use Windwalker\Utilities\Symbol;
 use Windwalker\Utilities\Wrapper\RawWrapper;
 
 /**
@@ -221,28 +221,28 @@ trait QueryProxyTrait
         return $this;
     }
 
-    public function whereIn(mixed $column, iterable $values, mixed $default = new Undefined()): static
+    public function whereIn(mixed $column, iterable $values, mixed $default = Symbol::UNDEFINED): static
     {
         $this->getInnerQuery()->whereIn($column, $values, $default);
 
         return $this;
     }
 
-    public function havingIn(mixed $column, iterable $values, mixed $default = new Undefined()): static
+    public function havingIn(mixed $column, iterable $values, mixed $default = Symbol::UNDEFINED): static
     {
         $this->getInnerQuery()->havingIn($column, $values, $default);
 
         return $this;
     }
 
-    public function whereNotIn(mixed $column, iterable $values, mixed $default = new Undefined()): static
+    public function whereNotIn(mixed $column, iterable $values, mixed $default = Symbol::UNDEFINED): static
     {
         $this->getInnerQuery()->whereNotIn($column, $values, $default);
 
         return $this;
     }
 
-    public function havingNotIn(mixed $column, iterable $values, mixed $default = new Undefined()): static
+    public function havingNotIn(mixed $column, iterable $values, mixed $default = Symbol::UNDEFINED): static
     {
         $this->getInnerQuery()->havingNotIn($column, $values, $default);
 
