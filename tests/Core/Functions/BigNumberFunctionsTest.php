@@ -12,11 +12,15 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
+use function Windwalker\must_big_decimal;
+use function Windwalker\must_big_integer;
+use function Windwalker\to_big_decimal;
+use function Windwalker\to_big_integer;
 use function Windwalker\try_big_decimal;
 use function Windwalker\try_big_integer;
 
 /**
- * Covers try_big_integer() and try_big_decimal() in core functions.php.
+ * Covers the try_ / to_ / must_ BigInteger and BigDecimal helpers in core functions.php.
  */
 class BigNumberFunctionsTest extends TestCase
 {
@@ -43,11 +47,38 @@ class BigNumberFunctionsTest extends TestCase
     }
 
     #[Test]
-    public function tryBigIntegerThrowsOnInvalidString(): void
+    public function tryBigNumberReturnsNullOnError(): void
     {
+        self::assertNull(try_big_integer('abc'));
+        self::assertNull(try_big_integer([]));
+        self::assertNull(try_big_decimal('abc'));
+    }
+
+    #[Test]
+    public function toBigNumberAcceptsNullButThrowsOnInvalidString(): void
+    {
+        self::assertNull(to_big_integer(null));
+        self::assertNull(to_big_decimal(null));
+
         $this->expectException(NumberFormatException::class);
 
-        try_big_integer('abc');
+        to_big_integer('abc');
+    }
+
+    #[Test]
+    public function mustBigNumberThrowsOnNull(): void
+    {
+        self::assertSame('7', (string) must_big_integer('7'));
+        self::assertSame('1.50', (string) must_big_decimal('1.5', 2));
+
+        foreach (['Windwalker\must_big_integer', 'Windwalker\must_big_decimal'] as $must) {
+            try {
+                $must(null);
+                self::fail($must . '() should throw on NULL');
+            } catch (\ValueError) {
+                $this->addToAssertionCount(1);
+            }
+        }
     }
 
     #[Test]

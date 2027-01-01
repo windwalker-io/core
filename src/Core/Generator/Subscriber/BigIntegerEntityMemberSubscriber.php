@@ -77,7 +77,7 @@ class BigIntegerEntityMemberSubscriber
 
         $value = new Node\Expr\Variable('value');
         $convert = new Node\Expr\FuncCall(
-            new Node\Name\FullyQualified('Windwalker\try_big_integer'),
+            new Node\Name\FullyQualified('Windwalker\to_big_integer'),
             [new Node\Arg($value)]
         );
 

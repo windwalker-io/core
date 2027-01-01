@@ -101,7 +101,7 @@ class BigDecimalEntityMemberSubscriberTest extends TestCase
 
         /** @var Node\Expr\FuncCall $call */
         $call = $assign->expr;
-        self::assertSame('Windwalker\try_big_decimal', $call->name->toString());
+        self::assertSame('Windwalker\to_big_decimal', $call->name->toString());
         self::assertSame(4, $call->args[1]->value->value);
         self::assertSame('HalfUp', $call->args[2]->value->name->toString());
     }

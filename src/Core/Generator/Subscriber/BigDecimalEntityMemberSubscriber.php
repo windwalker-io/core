@@ -23,7 +23,7 @@ class BigDecimalEntityMemberSubscriber
 {
     /**
      * @param  int           $defaultScale         Scale used when the DB column does not report one.
-     * @param  RoundingMode  $defaultRoundingMode  Rounding mode passed to \Windwalker\try_big_decimal().
+     * @param  RoundingMode  $defaultRoundingMode  Rounding mode passed to \Windwalker\to_big_decimal().
      */
     public function __construct(
         private int $defaultScale = 4,
@@ -87,7 +87,7 @@ class BigDecimalEntityMemberSubscriber
 
         $value = new Node\Expr\Variable('value');
         $convert = new Node\Expr\FuncCall(
-            new Node\Name\FullyQualified('Windwalker\try_big_decimal'),
+            new Node\Name\FullyQualified('Windwalker\to_big_decimal'),
             [
                 new Node\Arg($value),
                 new Node\Arg(new Node\Scalar\LNumber($scale)),

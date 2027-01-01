@@ -90,7 +90,7 @@ class BigIntegerEntityMemberSubscriberTest extends TestCase
 
         // Delegates to the core helper, which passes null through and casts other values.
         self::assertInstanceOf(Node\Expr\FuncCall::class, $assign->expr);
-        self::assertSame('Windwalker\try_big_integer', $assign->expr->name->toString());
+        self::assertSame('Windwalker\to_big_integer', $assign->expr->name->toString());
     }
 
     #[Test]

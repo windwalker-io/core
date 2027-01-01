@@ -48,6 +48,7 @@ namespace {
 
 namespace Windwalker {
 
+    use BcMath\Number;
     use Closure;
     use JetBrains\PhpStorm\Deprecated;
     use Psr\Log\LogLevel;
@@ -261,6 +262,30 @@ namespace Windwalker {
 
     if (!function_exists('\Windwalker\try_big_decimal')) {
         /**
+         * Returns NULL on any error.
+         *
+         * @param  mixed  $value
+         * @param  int    $scale
+         *
+         * @return  BigDecimal|null
+         */
+        function try_big_decimal(
+            mixed $value,
+            int $scale = 4,
+            RoundingMode $roundingMode = RoundingMode::HalfUp
+        ): ?BigDecimal {
+            try {
+                return to_big_decimal($value, $scale, $roundingMode);
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+    }
+
+    if (!function_exists('\Windwalker\to_big_decimal')) {
+        /**
+         * Accepts NULL, throws on invalid value.
+         *
          * NOTE: This function convert float to string first to avoid float precision issue.
          * If you want ot keep the IEE 754 float precision, please use `BigDecimal::fromFloatShortest($float)` directly.
          *
@@ -269,7 +294,7 @@ namespace Windwalker {
          *
          * @return  BigDecimal|null
          */
-        function try_big_decimal(
+        function to_big_decimal(
             mixed $value,
             int $scale = 4,
             RoundingMode $roundingMode = RoundingMode::HalfUp
@@ -286,17 +311,60 @@ namespace Windwalker {
                 return $value->toScale($scale, $roundingMode);
             }
 
+            if (!is_scalar($value) && !$value instanceof \Stringable) {
+                throw new \ValueError('Cannot convert ' . get_debug_type($value) . ' to BigDecimal.');
+            }
+
             return BigDecimal::of((string) $value)->toScale($scale, $roundingMode);
+        }
+    }
+
+    if (!function_exists('\Windwalker\must_big_decimal')) {
+        /**
+         * Always returns a BigDecimal, throws on NULL or invalid value.
+         *
+         * @param  mixed  $value
+         * @param  int    $scale
+         *
+         * @return  BigDecimal
+         */
+        function must_big_decimal(
+            mixed $value,
+            int $scale = 4,
+            RoundingMode $roundingMode = RoundingMode::HalfUp
+        ): BigDecimal {
+            return to_big_decimal($value, $scale, $roundingMode)
+                ?? throw new \ValueError('Cannot convert NULL to BigDecimal.');
         }
     }
 
     if (!function_exists('\Windwalker\try_big_integer')) {
         /**
+         * Returns NULL on any error.
+         *
          * @param  mixed  $value
          *
          * @return  BigInteger|null
          */
         function try_big_integer(mixed $value): ?BigInteger
+        {
+            try {
+                return to_big_integer($value);
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+    }
+
+    if (!function_exists('\Windwalker\to_big_integer')) {
+        /**
+         * Accepts NULL, throws on invalid value.
+         *
+         * @param  mixed  $value
+         *
+         * @return  BigInteger|null
+         */
+        function to_big_integer(mixed $value): ?BigInteger
         {
             if (!class_exists(BigInteger::class)) {
                 throw new \DomainException('Please install `brick/math` first.');
@@ -310,7 +378,96 @@ namespace Windwalker {
                 return $value;
             }
 
+            if (!is_scalar($value) && !$value instanceof \Stringable) {
+                throw new \ValueError('Cannot convert ' . get_debug_type($value) . ' to BigInteger.');
+            }
+
             return BigInteger::of((string) $value);
+        }
+    }
+
+    if (!function_exists('\Windwalker\must_big_integer')) {
+        /**
+         * Always returns a BigInteger, throws on NULL or invalid value.
+         *
+         * @param  mixed  $value
+         *
+         * @return  BigInteger
+         */
+        function must_big_integer(mixed $value): BigInteger
+        {
+            return to_big_integer($value)
+                ?? throw new \ValueError('Cannot convert NULL to BigInteger.');
+        }
+    }
+
+    if (!function_exists('\Windwalker\try_bc_number')) {
+        /**
+         * Returns NULL on any error.
+         *
+         * @param  mixed  $value
+         *
+         * @return  Number|null
+         */
+        function try_bc_number(mixed $value): ?Number
+        {
+            try {
+                return to_bc_number($value);
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+    }
+
+    if (!function_exists('\Windwalker\to_bc_number')) {
+        /**
+         * Accepts NULL, throws on invalid value.
+         *
+         * @param  mixed  $value
+         *
+         * @return  Number|null
+         */
+        function to_bc_number(mixed $value): ?Number
+        {
+            if (!class_exists(Number::class)) {
+                throw new \DomainException('Please enable `ext-bcmath` first.');
+            }
+
+            if ($value === null) {
+                return null;
+            }
+
+            if ($value instanceof Number) {
+                return $value;
+            }
+
+            if (!is_scalar($value) && !$value instanceof \Stringable) {
+                throw new \ValueError('Cannot convert ' . get_debug_type($value) . ' to BcMath\Number.');
+            }
+
+            $string = (string) $value;
+
+            // Number treats an empty string as 0.
+            if ($string === '') {
+                throw new \ValueError('Cannot convert an empty value to BcMath\Number.');
+            }
+
+            return new Number($string);
+        }
+    }
+
+    if (!function_exists('\Windwalker\must_bc_number')) {
+        /**
+         * Always returns a Number, throws on NULL or invalid value.
+         *
+         * @param  mixed  $value
+         *
+         * @return  Number
+         */
+        function must_bc_number(mixed $value): Number
+        {
+            return to_bc_number($value)
+                ?? throw new \ValueError('Cannot convert NULL to BcMath\Number.');
         }
     }
 }

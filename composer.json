@@ -65,6 +65,7 @@
     },
     "suggest": {
         "dragonmantank/cron-expression": "Install ^3.0 to support schedule runner.",
+        "ext-bcmath": "Enable it to support BcMath\\Number entity columns.",
         "symfony/mailer": "Install it to send mail.",
         "tijsverkoyen/css-to-inline-styles": "Install ~2.0 if you want to use mail css inliner."
     },
